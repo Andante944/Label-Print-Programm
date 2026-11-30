@@ -276,6 +276,7 @@
 
   function onStagePointerDown(event) {
     if (event.button !== 0) return;
+    stage.focus({ preventScroll: true });
     var t = store.active();
     if (!t) return;
 
@@ -401,6 +402,9 @@
     setZoom: function (value) { store.setView({ zoom: value }); render(); },
     nudge: nudge,
     syncZoomSelect: syncZoomSelect,
+    focusCanvas: function () {
+      if (stage) stage.focus({ preventScroll: true });
+    },
     getScale: function () { return scale; }
   };
 })(window);

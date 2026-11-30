@@ -264,6 +264,7 @@
         ? '<div class="hint" style="color:#b23a2c">Неизвестные поля: ' + esc(unknown.map(function (k) { return '{{' + k + '}}'; }).join(', ')) + ' — они напечатаются пустыми.</div>'
         : '') +
       '<div class="insp-row stack"><label>Поля для вставки</label>' + placeholderChips(t, 'insert-element-field') + '</div>' +
+      '<div class="hint">Стрелки и Delete двигают элемент, когда фокус на холсте: кликните по этикетке. Внутри поля работает обычное редактирование текста.</div>' +
       '<div class="insp-head" style="margin:8px 0 6px"><h3>Шрифт</h3></div>' +
       '<div class="insp-row"><label>Гарнитура</label><select class="select" data-scope="element" data-prop="fontFamily">' + options(fonts, el.fontFamily) + '</select></div>' +
       '<div class="insp-row"><label>Размер</label><div class="unit-input"><input class="input" type="number" min="3" max="300" step="0.5" value="' + esc(el.fontSizePt) + '" data-scope="element" data-prop="fontSizePt" data-type="number"><span class="unit">pt</span></div></div>' +
@@ -274,9 +275,9 @@
       '<button type="button" data-action="toggle-text" data-prop="uppercase" class="' + (el.uppercase ? 'is-active' : '') + '">AA</button>' +
       '</div></div>' +
       '<div class="insp-row"><label>По ширине</label><div class="seg-mini">' +
-      '<button type="button" data-action="set-align" data-value="left" class="' + (el.align === 'left' ? 'is-active' : '') + '" title="Слева"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h10M4 18h14"/></svg></button>' +
-      '<button type="button" data-action="set-align" data-value="center" class="' + (el.align === 'center' ? 'is-active' : '') + '" title="По центру"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M7 12h10M5 18h14"/></svg></button>' +
-      '<button type="button" data-action="set-align" data-value="right" class="' + (el.align === 'right' ? 'is-active' : '') + '" title="Справа"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M10 12h10M6 18h14"/></svg></button>' +
+      '<button type="button" data-action="set-align" data-value="left" class="' + (el.align === 'left' ? 'is-active' : '') + '" title="Прижать текст к левому краю рамки">Слева</button>' +
+      '<button type="button" data-action="set-align" data-value="center" class="' + (el.align === 'center' ? 'is-active' : '') + '" title="По центру рамки">Центр</button>' +
+      '<button type="button" data-action="set-align" data-value="right" class="' + (el.align === 'right' ? 'is-active' : '') + '" title="Прижать текст к правому краю рамки">Справа</button>' +
       '</div></div>' +
       '<div class="insp-row"><label>По высоте</label><div class="seg-mini">' +
       '<button type="button" data-action="set-valign" data-value="top" class="' + (el.valign === 'top' ? 'is-active' : '') + '">Верх</button>' +
@@ -497,6 +498,7 @@
       }
       case 'select-layer':
         store.selectElement(actionEl.dataset.id);
+        if (SP.designer.focusCanvas) SP.designer.focusCanvas();
         break;
       case 'toggle-hidden': {
         var target = t.elements.filter(function (e) { return e.id === actionEl.dataset.id; })[0];

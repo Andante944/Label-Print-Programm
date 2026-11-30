@@ -80,18 +80,24 @@
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
   }
 
+  function isLetter(event, letter) {
+    var code = event.code || '';
+    if (code) return code === 'Key' + letter.toUpperCase();
+    return String(event.key || '').toLowerCase() === letter;
+  }
+
   function initShortcuts() {
     document.addEventListener('keydown', function (event) {
       if (document.querySelector('.modal-overlay')) return;
       var mod = event.ctrlKey || event.metaKey;
 
-      if (mod && event.key.toLowerCase() === 's') {
+      if (mod && isLetter(event, 's')) {
         event.preventDefault();
         store.flush();
         ui.toast('Сохранено', 'ok', { timeout: 1600 });
         return;
       }
-      if (mod && event.key.toLowerCase() === 'p') {
+      if (mod && isLetter(event, 'p')) {
         event.preventDefault();
         if (store.state.tab !== 'print') store.setTab('print');
         else SP.print.printNow();
@@ -100,7 +106,7 @@
 
       if (isEditable(event.target)) return;
 
-      if (mod && event.key.toLowerCase() === 'z') {
+      if (mod && isLetter(event, 'z')) {
         event.preventDefault();
         if (event.shiftKey) store.redo();
         else store.undo();
@@ -108,7 +114,7 @@
         SP.designer.render();
         return;
       }
-      if (mod && event.key.toLowerCase() === 'y') {
+      if (mod && isLetter(event, 'y')) {
         event.preventDefault();
         store.redo();
         SP.templatesUI.render();
@@ -120,16 +126,16 @@
 
       if (store.state.tab !== 'design') return;
 
-      if (mod && event.key.toLowerCase() === 'd') {
+      if (mod && isLetter(event, 'd')) {
         event.preventDefault();
         store.duplicateSelected();
         return;
       }
-      if (mod && event.key.toLowerCase() === 'c') {
+      if (mod && isLetter(event, 'c')) {
         if (store.copySelected()) event.preventDefault();
         return;
       }
-      if (mod && event.key.toLowerCase() === 'v') {
+      if (mod && isLetter(event, 'v')) {
         event.preventDefault();
         store.pasteClipboard();
         return;
@@ -260,9 +266,27 @@
         eanOk = false;
       }
 
+      var shortcutBase = store.active().elements.length;
+      store.addElement('text');
+      var shortcutAdded = store.active().elements.length === shortcutBase + 1;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'я', code: 'KeyZ', ctrlKey: true, bubbles: true, cancelable: true }));
+      var shortcutUndo = store.active().elements.length === shortcutBase;
+      store.addElement('text');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'в', code: 'KeyD', ctrlKey: true, bubbles: true, cancelable: true }));
+      var shortcutDup = store.active().elements.length === shortcutBase + 2;
+      store.undo();
+      store.undo();
+      var shortcutRestored = store.active().elements.length === shortcutBase;
+      var tabBeforeShortcut = store.state.tab;
+      if (tabBeforeShortcut !== 'design') store.setTab('design');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'з', code: 'KeyP', ctrlKey: true, bubbles: true, cancelable: true }));
+      var shortcutPrint = store.state.tab === 'print';
+      store.setTab(tabBeforeShortcut);
+      var shortcutsOk = shortcutAdded && shortcutUndo && shortcutDup && shortcutRestored && shortcutPrint;
+
       t = store.active();
       return {
-        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk,
+        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk,
         templates: store.templates().length,
         active: t.name,
         elements: t.elements.length,
@@ -278,6 +302,7 @@
         slugOk: slugOk,
         counterPadOk: counterPadOk,
         eanOk: eanOk,
+        shortcutsOk: shortcutsOk,
         labels: labels.length,
         pages: pages.length,
         sheetPages: sheetPages.length,

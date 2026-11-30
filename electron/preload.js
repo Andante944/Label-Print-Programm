@@ -13,5 +13,7 @@ contextBridge.exposeInMainWorld('desktop', {
   importTemplate: () => ipcRenderer.invoke('template:import'),
   exportTemplate: (payload) => ipcRenderer.invoke('template:export', payload),
   openDataFolder: () => ipcRenderer.invoke('app:open-data-folder'),
+  openPrinterProperties: (name) => ipcRenderer.invoke('printer:open-properties', name),
+  openPrinterSettings: () => ipcRenderer.invoke('app:open-printer-settings'),
   appInfo: () => ipcRenderer.invoke('app:info')
 });

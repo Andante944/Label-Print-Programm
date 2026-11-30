@@ -3,6 +3,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 
 const IS_SMOKE = process.env.STICKER_SMOKE === '1';
 const APP_ROOT = path.join(__dirname, '..');
@@ -421,6 +422,35 @@ function registerIpc() {
     return { ok: true };
   });
 
+  ipcMain.handle('printer:open-properties', async (event, name) => {
+    if (process.platform !== 'win32') {
+      return { ok: false, error: 'Свойства принтера открываются в Windows.' };
+    }
+    const printer = String(name || '').trim();
+    if (!printer) return { ok: false, error: 'Принтер не выбран.' };
+    try {
+      const child = spawn('rundll32.exe', ['printui.dll,PrintUIEntry', '/e', '/n', printer], {
+        detached: true,
+        stdio: 'ignore'
+      });
+      child.unref();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('app:open-printer-settings', async () => {
+    try {
+      if (process.platform === 'win32') await shell.openExternal('ms-settings:printers');
+      else if (process.platform === 'darwin') await shell.openExternal('x-apple.systempreferences:com.apple.Print-Scan-Settings.extension');
+      else return { ok: false, error: 'Откройте настройки принтера в системе.' };
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),
     electron: process.versions.electron,
@@ -547,12 +577,62 @@ async function runMouseSmoke(win) {
     resizeUndoOk = !!resizeUndo && Math.abs(resizeUndo.w - handle.w) < 0.01 && Math.abs(resizeUndo.h - handle.h) < 0.01;
   }
 
+  const clickCenter = await win.webContents.executeJavaScript(`(() => {
+    const el = SP.store.selectedElement();
+    if (!el) return null;
+    const node = document.querySelector('[data-el-id="' + el.id + '"]');
+    if (!node) return null;
+    const r = node.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  })()`);
+
+  let canvasFocusOk = false;
+  let arrowOk = false;
+  if (clickCenter) {
+    await smokeDrag(win, clickCenter, clickCenter);
+    const focusInfo = await win.webContents.executeJavaScript(`(() => {
+      const el = SP.store.selectedElement();
+      return { active: document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : '', x: el ? el.x : null };
+    })()`);
+    canvasFocusOk = focusInfo.active === 'canvas-stage';
+    const arrowResult = await win.webContents.executeJavaScript(`(() => {
+      const el = SP.store.selectedElement();
+      if (!el) return null;
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', bubbles: true, cancelable: true }));
+      return { x: el.x };
+    })()`);
+    arrowOk = !!arrowResult && focusInfo.x != null && arrowResult.x > focusInfo.x + 0.2;
+    await win.webContents.executeJavaScript('SP.store.undo(); SP.designer.render();');
+    await delay(100);
+  }
+
+  const elementsBeforeKey = await win.webContents.executeJavaScript('SP.store.active().elements.length');
+  await win.webContents.executeJavaScript('SP.store.addElement("text"); SP.store.setTab("design"); SP.designer.focusCanvas();');
+  await delay(80);
+  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Z', modifiers: ['control'] });
+  win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Z', modifiers: ['control'] });
+  await delay(220);
+  const elementsAfterKey = await win.webContents.executeJavaScript('SP.store.active().elements.length');
+  const ctrlZOk = elementsAfterKey === elementsBeforeKey;
+
+  const tabBeforeKey = await win.webContents.executeJavaScript('SP.store.state.tab');
+  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'P', modifiers: ['control'] });
+  win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'P', modifiers: ['control'] });
+  await delay(250);
+  const tabAfterKey = await win.webContents.executeJavaScript('SP.store.state.tab');
+  const ctrlPOk = tabAfterKey === 'print';
+  await win.webContents.executeJavaScript('SP.store.setTab(' + JSON.stringify(tabBeforeKey) + ');');
+
   return {
-    ok: moved && undoOk && resized && resizeUndoOk,
+    ok: moved && undoOk && resized && resizeUndoOk && canvasFocusOk && arrowOk && ctrlZOk && ctrlPOk,
     moved,
     moveUndo: undoOk,
     resized,
     resizeUndo: resizeUndoOk,
+    canvasFocus: canvasFocusOk,
+    arrowNudge: arrowOk,
+    ctrlZ: ctrlZOk,
+    ctrlP: ctrlPOk,
     afterMove,
     start: { x: start.ex, y: start.ey, w: start.ew, h: start.eh }
   };
@@ -637,6 +717,19 @@ async function runSmoke(win) {
     await delay(150);
   } catch (err) {
     errors.push('csv-modal: ' + err.message);
+  }
+
+  try {
+    await win.webContents.executeJavaScript('SP.store.setTab("print");');
+    await delay(400);
+    await win.webContents.executeJavaScript('(() => { const b = document.querySelector("[data-action=\\"print-check\\"]"); if (b) b.click(); return true; })()');
+    await delay(400);
+    const checkShot = await win.webContents.capturePage();
+    fs.writeFileSync(path.join(outDir, 'app-check.png'), checkShot.toPNG());
+    await win.webContents.executeJavaScript('(() => { const b = document.querySelector(".modal-close"); if (b) b.click(); return true; })()');
+    await delay(150);
+  } catch (err) {
+    errors.push('print-check-modal: ' + err.message);
   }
 
   const summary = {

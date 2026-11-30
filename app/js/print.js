@@ -95,7 +95,11 @@
       '<select class="select" data-printer="1">' + options + '</select>' +
       '<button type="button" class="icon-btn" data-action="refresh-printers" title="Обновить список принтеров">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>' +
-      '</button></div>';
+      '</button></div>' +
+      '<div class="printer-links">' +
+      '<button type="button" class="btn btn-soft" data-action="print-check">Проверка печати</button>' +
+      '<button type="button" class="btn btn-soft" data-action="printer-properties">Настройки драйвера</button>' +
+      '</div>';
 
     if (!printers.length) {
       html += '<div class="printer-empty">' +
@@ -336,6 +340,10 @@
       store.refreshPrinters().then(function (list) {
         ui.toast(list.length ? 'Принтеров найдено: ' + list.length : 'Принтеры не найдены', list.length ? 'ok' : 'warn');
       });
+    } else if (action === 'printer-properties') {
+      openPrinterProperties(store.state.lastPrinter);
+    } else if (action === 'print-check') {
+      openPrintCheck();
     } else if (action === 'offset') {
       var axis = actionEl.dataset.axis;
       var delta = Number(actionEl.dataset.delta);
@@ -404,6 +412,197 @@
         sideMuted = false;
       }
       schedulePreview();
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Проверка настроек печати                                            */
+  /* ------------------------------------------------------------------ */
+
+  function sampleRawValues(t) {
+    var raw = {};
+    t.fields.forEach(function (f) {
+      raw[f.key] = f.defaultValue || M.DESIGNER_SAMPLES[f.key] || f.label;
+    });
+    return raw;
+  }
+
+  function buildSampleJob() {
+    var t = store.active();
+    if (!t) throw new Error('Нет активного шаблона');
+    var mode = t.printMode || 'thermal';
+    var values = [M.buildValues(t, sampleRawValues(t), t.counter.start)];
+    return {
+      mode: mode,
+      template: U.clone(t),
+      values: values,
+      sheet: U.clone(t.sheet),
+      offsets: U.clone(t.offsets),
+      pageSizeMm: mode === 'sheet'
+        ? { width: t.sheet.paperWidthMm, height: t.sheet.paperHeightMm }
+        : { width: t.widthMm, height: t.heightMm },
+      printer: { deviceName: store.state.lastPrinter || '' },
+      labelCount: 1,
+      createdAt: new Date().toISOString()
+    };
+  }
+
+  function checkRow(kind, label, value) {
+    return '<div class="check-row"><span class="check-dot ' + kind + '"></span>' +
+      '<span class="check-label">' + esc(label) + '</span>' +
+      '<span class="check-value">' + value + '</span></div>';
+  }
+
+  function setCheckStatus(bodyEl, text, isError) {
+    var el = bodyEl && bodyEl.querySelector ? bodyEl.querySelector('#print-test-status') : null;
+    if (!el) return;
+    el.textContent = text;
+    el.style.color = isError ? '#b23a2c' : '#117a56';
+  }
+
+  function openPrinterProperties(name) {
+    if (!name) {
+      ui.toast('Сначала выберите принтер в списке', 'warn');
+      return;
+    }
+    if (!window.desktop || !window.desktop.openPrinterProperties) {
+      ui.toast('Настройки драйвера открываются в приложении StickerPrint', 'warn');
+      return;
+    }
+    window.desktop.openPrinterProperties(name).then(function (res) {
+      if (res && !res.ok) ui.toast(res.error || 'Не удалось открыть настройки драйвера', 'error');
+      else ui.toast('Открываю настройки драйвера «' + name + '»', 'ok');
+    }).catch(function (err) {
+      ui.toast('Не удалось открыть настройки: ' + err.message, 'error');
+    });
+  }
+
+  function openPrintCheck() {
+    var t = store.active();
+    if (!t) return;
+    var name = store.state.lastPrinter || '';
+    var printer = (store.state.printers || []).filter(function (p) { return p.name === name; })[0] || null;
+    var mode = t.printMode || 'thermal';
+    var pageText = mode === 'sheet'
+      ? t.sheet.paperWidthMm + ' × ' + t.sheet.paperHeightMm + ' мм (лист)'
+      : t.widthMm + ' × ' + t.heightMm + ' мм (этикетка)';
+    var grid = mode === 'sheet' ? SP.layout.summary(t, t.sheet) : '';
+    var copies = store.totalCopies();
+    var driverHint = mode === 'sheet'
+      ? 'A4, поля 0, масштаб 100%'
+      : t.widthMm + ' × ' + t.heightMm + ' мм, поля 0, масштаб 100%';
+
+    var body = '<div class="modal-message">' +
+      '<div class="check-grid">' +
+      checkRow(name ? (printer ? 'ok' : 'bad') : 'bad', 'Принтер',
+        name ? esc(name) + (printer ? ' — найден' : ' — нет в системе') : '<b>не выбран</b>') +
+      checkRow('ok', 'Режим', mode === 'sheet' ? 'Лист A4' : 'Термо (рулон)') +
+      checkRow('ok', 'Страница', esc(pageText)) +
+      (grid ? checkRow('ok', 'Раскладка', esc(grid)) : '') +
+      checkRow(copies > 0 ? 'ok' : 'info', 'В таблице', copies + ' ' + plural(copies, ['этикетка', 'этикетки', 'этикеток'])) +
+      checkRow('ok', 'Смещение', 'X ' + t.offsets.x + ' мм, Y ' + t.offsets.y + ' мм') +
+      checkRow('info', 'Драйвер', 'формат бумаги и масштаб не видны программе — проверьте в настройках драйвера') +
+      '</div>' +
+      '<p style="margin-bottom:6px">Что должно быть в драйвере Windows: <b>' + esc(driverHint) + '</b>, родной драйвер принтера, без «вписать в страницу».</p>' +
+      '<p class="hint" style="margin:0 0 6px">«Тест 1 шт.» отправит одну этикетку с демо-данными без диалога. «PDF-проверка» позволит посмотреть макет, не расходуя бумагу.</p>' +
+      '<div id="print-test-status" class="hint" style="min-height:18px;margin:0"></div>' +
+      '</div>';
+
+    ui.modal({
+      title: 'Проверка настроек печати',
+      body: body,
+      width: 'wide',
+      actions: [
+        {
+          label: 'Настройки драйвера',
+          onClick: function () { openPrinterProperties(name); return false; }
+        },
+        {
+          label: 'PDF-проверка',
+          onClick: function (close) { printSamplePdf(close); return false; }
+        },
+        {
+          label: 'Тест 1 шт.',
+          kind: 'primary',
+          onClick: function (close, bodyEl) { printSampleTest(close, bodyEl); return false; }
+        },
+        { label: 'Закрыть' }
+      ]
+    });
+  }
+
+  async function printSampleTest(close, bodyEl) {
+    var job;
+    try {
+      job = buildSampleJob();
+    } catch (err) {
+      ui.toast(err.message, 'error');
+      return;
+    }
+    if (!job.printer.deviceName) {
+      setCheckStatus(bodyEl, 'Сначала выберите принтер в списке справа.', true);
+      return;
+    }
+    if (!window.desktop || !window.desktop.printJob) {
+      setCheckStatus(bodyEl, 'Печать доступна только в настольном приложении StickerPrint.', true);
+      return;
+    }
+    var problems = store.validateJob(job);
+    if (problems.length) {
+      close();
+      showProblems(problems, job);
+      return;
+    }
+
+    setCheckStatus(bodyEl, 'Отправка 1 этикетки на «' + job.printer.deviceName + '»…', false);
+    setBusy(true);
+    try {
+      var result = await window.desktop.printJob(job);
+      setBusy(false);
+      if (!result || !result.ok) {
+        close();
+        showPrintError(result && result.error ? result.error : 'Принтер вернул ошибку', job);
+        return;
+      }
+      setCheckStatus(bodyEl, 'Готово: тестовая этикетка отправлена на «' + job.printer.deviceName + '».', false);
+      ui.toast('Тестовая этикетка отправлена на печать', 'ok');
+      if (result.warning) ui.toast(result.warning, 'warn');
+    } catch (err) {
+      setBusy(false);
+      close();
+      showPrintError(err.message || String(err), job);
+    }
+  }
+
+  async function printSamplePdf(close) {
+    var job;
+    try {
+      job = buildSampleJob();
+    } catch (err) {
+      ui.toast(err.message, 'error');
+      return;
+    }
+    if (!window.desktop || !window.desktop.exportPdf) {
+      ui.toast('Сохранение PDF доступно в приложении StickerPrint', 'warn');
+      return;
+    }
+    var problems = store.validateJob(job).filter(function (p) {
+      return p.indexOf('принтер') < 0 && p.indexOf('Принтер') < 0;
+    });
+    if (problems.length) {
+      close();
+      showProblems(problems, job);
+      return;
+    }
+    setBusy(true);
+    try {
+      var result = await window.desktop.exportPdf(job);
+      if (result && result.ok) ui.toast('PDF-проверка сохранена: ' + result.path, 'ok', { timeout: 7000 });
+      else if (result && !result.canceled) ui.toast(result.error || 'Не удалось сохранить PDF', 'error');
+    } catch (err) {
+      ui.toast('Не удалось сохранить PDF: ' + err.message, 'error');
+    } finally {
+      setBusy(false);
     }
   }
 

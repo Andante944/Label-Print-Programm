@@ -1,6 +1,6 @@
 {
   "name": "sticker-print",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "StickerPrint — простая программа для дизайна и печати стикеров (упрощённый BarTender)",
   "main": "electron/main.js",
   "author": "Etichete",

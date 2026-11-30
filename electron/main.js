@@ -1,9 +1,12 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, screen, nativeImage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const https = require('https');
+const http = require('http');
+const crypto = require('crypto');
 
 const IS_SMOKE = process.env.STICKER_SMOKE === '1';
 const APP_ROOT = path.join(__dirname, '..');
@@ -12,6 +15,18 @@ const PRINT_PAGE = path.join(APP_ROOT, 'app', 'print.html');
 
 let mainWindow = null;
 let boundsTimer = null;
+let pendingOpenPath = findLaunchFile(process.argv);
+
+function findLaunchFile(argv) {
+  for (const arg of argv || []) {
+    if (!arg || typeof arg !== 'string') continue;
+    if (!/\.(sticker|json|btw)$/i.test(arg)) continue;
+    try {
+      if (fs.existsSync(arg) && fs.statSync(arg).isFile()) return path.resolve(arg);
+    } catch { /* ignore */ }
+  }
+  return null;
+}
 
 if (IS_SMOKE) {
   const smokeData = path.join(APP_ROOT, 'smoke', 'user-data');
@@ -105,6 +120,7 @@ function createMainWindow() {
       console.error('SMOKE FAILED:', err);
       app.exit(1);
     });
+    else setTimeout(() => { autoCheckUpdates().catch(() => {}); }, 3000);
   });
 
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -457,10 +473,615 @@ function registerIpc() {
     platform: process.platform,
     dataDir: app.getPath('userData')
   }));
+
+  registerTemplateFileIpc();
+  registerUpdateIpc();
 }
 
 function safeFileName(name) {
   return String(name).replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'sticker';
+}
+
+/* ------------------------------------------------------------------ */
+/* Открытие шаблонов и разбор .btw                                     */
+/* ------------------------------------------------------------------ */
+
+function extractPngBuffers(buffer) {
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const result = [];
+  let searchFrom = 0;
+  while (searchFrom < buffer.length - 8 && result.length < 4) {
+    const start = buffer.indexOf(signature, searchFrom);
+    if (start < 0) break;
+    let pos = start + 8;
+    let end = -1;
+    while (pos + 12 <= buffer.length) {
+      const length = buffer.readUInt32BE(pos);
+      if (length > buffer.length - pos - 12) break;
+      const type = buffer.toString('ascii', pos + 4, pos + 8);
+      pos += 12 + length;
+      if (type === 'IEND') { end = pos; break; }
+    }
+    if (end > start && end - start < 30 * 1024 * 1024) result.push(buffer.subarray(start, end));
+    searchFrom = start + 8;
+  }
+  return result;
+}
+
+function extractJpegBuffers(buffer) {
+  const result = [];
+  let searchFrom = 0;
+  while (searchFrom < buffer.length - 4 && result.length < 2) {
+    const start = buffer.indexOf(Buffer.from([0xff, 0xd8, 0xff]), searchFrom);
+    if (start < 0) break;
+    const end = buffer.indexOf(Buffer.from([0xff, 0xd9]), start + 3);
+    if (end < 0) break;
+    if (end - start < 30 * 1024 * 1024) result.push(buffer.subarray(start, end + 2));
+    searchFrom = end + 2;
+  }
+  return result;
+}
+
+function extractBtwStrings(buffer) {
+  const result = [];
+  const seen = {};
+  for (let i = 0; i < buffer.length - 6; i++) {
+    if (buffer[i] !== 0xff || buffer[i + 1] !== 0xfe || buffer[i + 2] !== 0xff) continue;
+    let length;
+    let start;
+    if (buffer[i + 3] === 0xff) {
+      length = buffer.readUInt16LE(i + 4);
+      start = i + 6;
+    } else {
+      length = buffer[i + 3];
+      start = i + 4;
+    }
+    if (length < 2 || length > 120) continue;
+    const end = start + length * 2;
+    if (end > buffer.length) continue;
+    let text = buffer.toString('utf16le', start, end).replace(/\u0000+$/g, '').trim();
+    if (!text || seen[text]) continue;
+    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text)) continue;
+    const printable = text.replace(/[^\x20-\x7e\u00a0-\u024f\u0400-\u04ff\u2116]/g, '').length;
+    if (printable / text.length < 0.85) continue;
+    seen[text] = true;
+    result.push(text);
+    if (result.length >= 100) break;
+  }
+  return result;
+}
+
+function readBtwFile(filePath, buffer) {
+  const pngs = extractPngBuffers(buffer);
+  const jpegs = pngs.length ? [] : extractJpegBuffers(buffer);
+  const previews = [];
+
+  for (const raw of pngs.concat(jpegs)) {
+    try {
+      const image = nativeImage.createFromBuffer(raw);
+      const size = image.getSize();
+      if (!size.width || !size.height) continue;
+      previews.push({
+        dataUrl: 'data:image/' + (raw[0] === 0x89 ? 'png' : 'jpeg') + ';base64,' + raw.toString('base64'),
+        width: size.width,
+        height: size.height,
+        bytes: raw.length
+      });
+    } catch { /* битый фрагмент */ }
+  }
+
+  previews.sort((a, b) => b.width * b.height - a.width * a.height);
+
+  return {
+    ok: true,
+    kind: 'btw',
+    filePath,
+    fileName: path.basename(filePath),
+    preview: previews[0] || null,
+    previews: previews.slice(0, 3),
+    texts: extractBtwStrings(buffer),
+    size: buffer.length
+  };
+}
+
+function readTemplateFile(filePath) {
+  try {
+    if (!filePath || !fs.existsSync(filePath)) {
+      return { ok: false, error: 'Файл не найден: ' + (filePath || '') };
+    }
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile()) return { ok: false, error: 'Это не файл.' };
+    if (stat.size > 60 * 1024 * 1024) return { ok: false, error: 'Файл больше 60 МБ.' };
+
+    const ext = path.extname(filePath).toLowerCase();
+    const buffer = fs.readFileSync(filePath);
+
+    if (ext === '.btw') return readBtwFile(filePath, buffer);
+
+    const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (err) {
+      return { ok: false, error: 'Это не файл StickerPrint и не JSON: ' + err.message };
+    }
+    if (data && data.format === 'stickerprint' && data.template) {
+      return { ok: true, kind: 'template', filePath, fileName: path.basename(filePath), data: data.template };
+    }
+    if (data && (data.template || data.templates || data.elements)) {
+      return { ok: true, kind: 'template', filePath, fileName: path.basename(filePath), data };
+    }
+    return { ok: false, error: 'Файл не похож на шаблон StickerPrint.' };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Обновления                                                          */
+/* ------------------------------------------------------------------ */
+
+let lastManifest = null;
+let pendingInstallerPath = '';
+let pendingInstallerVersion = '';
+
+function updateSettingsPath() {
+  return path.join(app.getPath('userData'), 'update-settings.json');
+}
+
+function detectDefaultUpdateSource() {
+  const candidates = [
+    path.join(path.dirname(process.execPath), 'updates', 'updates.json'),
+    path.join(process.env.ProgramData || 'C:\\ProgramData', 'StickerPrint', 'updates', 'updates.json'),
+    path.join(app.getPath('userData'), 'updates', 'updates.json')
+  ];
+  if (!app.isPackaged) candidates.push(path.join(APP_ROOT, 'dist', 'updates', 'updates.json'));
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) return candidate;
+    } catch { /* ignore */ }
+  }
+  return '';
+}
+
+function loadUpdateSettings() {
+  const raw = readJson(updateSettingsPath(), null) || {};
+  const source = typeof raw.source === 'string' ? raw.source : '';
+  return {
+    source: source || detectDefaultUpdateSource(),
+    autoCheck: raw.autoCheck !== false,
+    lastCheckAt: raw.lastCheckAt || null
+  };
+}
+
+function saveUpdateSettings(settings) {
+  writeJsonAtomic(updateSettingsPath(), {
+    source: settings.source || '',
+    autoCheck: settings.autoCheck !== false,
+    lastCheckAt: settings.lastCheckAt || null
+  });
+}
+
+function compareVersions(a, b) {
+  const pa = String(a).split(/[.+-]/).map((x) => parseInt(x, 10) || 0);
+  const pb = String(b).split(/[.+-]/).map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+function sendUpdateProgress(payload) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send('update:progress', payload);
+}
+
+function httpGetText(url, redirects) {
+  return new Promise((resolve, reject) => {
+    const lib = /^https:/i.test(url) ? https : http;
+    const request = lib.get(url, {
+      headers: { 'User-Agent': 'StickerPrint/' + app.getVersion() }
+    }, (response) => {
+      if ([301, 302, 303, 307, 308].indexOf(response.statusCode) >= 0 && response.headers.location && (redirects || 0) < 4) {
+        response.resume();
+        const next = new URL(response.headers.location, url).toString();
+        resolve(httpGetText(next, (redirects || 0) + 1));
+        return;
+      }
+      if (response.statusCode !== 200) {
+        response.resume();
+        reject(new Error('Источник ответил HTTP ' + response.statusCode));
+        return;
+      }
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 2 * 1024 * 1024) {
+          request.destroy(new Error('Файл обновлений слишком большой'));
+        }
+      });
+      response.on('end', () => resolve(body));
+      response.on('error', reject);
+    });
+    request.setTimeout(20000, () => request.destroy(new Error('Таймаут сети')));
+    request.on('error', reject);
+  });
+}
+
+function streamToFile(readable, destination, total) {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash('sha256');
+    let size = 0;
+    let lastSent = 0;
+    const output = fs.createWriteStream(destination);
+
+    readable.on('data', (chunk) => {
+      size += chunk.length;
+      hash.update(chunk);
+      const now = Date.now();
+      if (now - lastSent > 150) {
+        lastSent = now;
+        sendUpdateProgress({
+          phase: 'download',
+          percent: total ? Math.min(99, Math.round(size / total * 100)) : 0,
+          downloaded: size,
+          total: total || 0
+        });
+      }
+    });
+    readable.on('error', (err) => {
+      output.destroy();
+      reject(err);
+    });
+    output.on('error', reject);
+    output.on('finish', () => {
+      sendUpdateProgress({ phase: 'download', percent: 100, downloaded: size, total: total || size });
+      resolve({ sha256: hash.digest('hex'), size: size });
+    });
+    readable.pipe(output);
+  });
+}
+
+function downloadHttpFile(url, destination, redirects) {
+  return new Promise((resolve, reject) => {
+    const lib = /^https:/i.test(url) ? https : http;
+    const request = lib.get(url, {
+      headers: { 'User-Agent': 'StickerPrint/' + app.getVersion() }
+    }, (response) => {
+      if ([301, 302, 303, 307, 308].indexOf(response.statusCode) >= 0 && response.headers.location && (redirects || 0) < 4) {
+        response.resume();
+        const next = new URL(response.headers.location, url).toString();
+        resolve(downloadHttpFile(next, destination, (redirects || 0) + 1));
+        return;
+      }
+      if (response.statusCode !== 200) {
+        response.resume();
+        reject(new Error('Сервер ответил HTTP ' + response.statusCode));
+        return;
+      }
+      const total = Number(response.headers['content-length'] || 0);
+      streamToFile(response, destination, total).then(resolve, reject);
+    });
+    request.setTimeout(30000, () => request.destroy(new Error('Таймаут сети')));
+    request.on('error', reject);
+  });
+}
+
+function copyLocalFileWithProgress(source, destination) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    try {
+      total = fs.statSync(source).size;
+    } catch (err) {
+      reject(err);
+      return;
+    }
+    const readable = fs.createReadStream(source);
+    streamToFile(readable, destination, total).then(resolve, reject);
+  });
+}
+
+async function loadUpdateManifest(sourceValue) {
+  const source = String(sourceValue || '').trim();
+  if (!source) throw new Error('Не указан источник обновлений (папка или URL к updates.json).');
+
+  let manifest;
+  let base;
+  let isUrl = /^https?:\/\//i.test(source);
+
+  if (isUrl) {
+    const manifestUrl = /\.json(\?|#|$)/i.test(source)
+      ? source
+      : source.replace(/\/+$/, '') + '/updates.json';
+    const text = await httpGetText(manifestUrl, 0);
+    try {
+      manifest = JSON.parse(text);
+    } catch (err) {
+      throw new Error('Источник вернул не JSON: ' + err.message);
+    }
+    base = manifestUrl.replace(/[^/]*$/, '');
+  } else {
+    let manifestPath = source;
+    if (/^file:\/\//i.test(manifestPath)) {
+      manifestPath = decodeURIComponent(manifestPath.replace(/^file:\/\//i, ''));
+    }
+    if (fs.existsSync(manifestPath) && fs.statSync(manifestPath).isDirectory()) {
+      manifestPath = path.join(manifestPath, 'updates.json');
+    }
+    if (!fs.existsSync(manifestPath)) {
+      throw new Error('Файл updates.json не найден: ' + manifestPath);
+    }
+    try {
+      manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, ''));
+    } catch (err) {
+      throw new Error('Не удалось прочитать updates.json: ' + err.message);
+    }
+    base = path.dirname(manifestPath);
+  }
+
+  const version = String(manifest.version || '').trim();
+  if (!/^\d+\.\d+\.\d+/.test(version)) throw new Error('В updates.json неверная версия.');
+  const sha256 = String(manifest.sha256 || '').toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error('В updates.json нет корректного sha256.');
+
+  const fileRef = manifest.file || manifest.url || '';
+  if (!fileRef) throw new Error('В updates.json нет поля file.');
+
+  let fileUrl = '';
+  let filePath = '';
+  if (/^https?:\/\//i.test(fileRef)) {
+    fileUrl = fileRef;
+  } else if (isUrl) {
+    fileUrl = new URL(fileRef, base).toString();
+  } else {
+    filePath = path.resolve(base, fileRef);
+  }
+
+  return {
+    version: version,
+    notes: String(manifest.notes || ''),
+    mandatory: !!manifest.mandatory,
+    sha256: sha256,
+    size: Number(manifest.size) || 0,
+    fileUrl: fileUrl,
+    filePath: filePath,
+    source: source
+  };
+}
+
+async function checkForUpdates(source) {
+  const manifest = await loadUpdateManifest(source);
+  lastManifest = manifest;
+  const current = app.getVersion();
+  const hasUpdate = compareVersions(manifest.version, current) > 0;
+  return {
+    ok: true,
+    current: current,
+    latest: manifest.version,
+    hasUpdate: hasUpdate,
+    mandatory: manifest.mandatory,
+    notes: manifest.notes,
+    size: manifest.size || null,
+    sha256: manifest.sha256,
+    source: manifest.source,
+    checkedAt: new Date().toISOString()
+  };
+}
+
+async function downloadUpdateFile() {
+  let manifest = lastManifest;
+  if (!manifest) {
+    const settings = loadUpdateSettings();
+    if (!settings.source) throw new Error('Сначала укажите источник обновлений.');
+    manifest = await loadUpdateManifest(settings.source);
+    lastManifest = manifest;
+  }
+
+  const destination = path.join(app.getPath('temp'), 'StickerPrint-Update-' + manifest.version + '.exe');
+  let result;
+  if (manifest.fileUrl) {
+    result = await downloadHttpFile(manifest.fileUrl, destination, 0);
+  } else {
+    result = await copyLocalFileWithProgress(manifest.filePath, destination);
+  }
+
+  if (!result.size || result.size < 1024 * 1024) {
+    try { fs.unlinkSync(destination); } catch { /* ignore */ }
+    throw new Error('Скачанный файл слишком маленький.');
+  }
+
+  const fd = fs.openSync(destination, 'r');
+  const signature = Buffer.alloc(2);
+  fs.readSync(fd, signature, 0, 2, 0);
+  fs.closeSync(fd);
+  if (signature.toString('ascii') !== 'MZ') {
+    try { fs.unlinkSync(destination); } catch { /* ignore */ }
+    throw new Error('Скачанный файл не является .exe.');
+  }
+
+  if (result.sha256.toLowerCase() !== manifest.sha256.toLowerCase()) {
+    try { fs.unlinkSync(destination); } catch { /* ignore */ }
+    throw new Error('Контрольная сумма не совпала — обновление отменено.');
+  }
+
+  pendingInstallerPath = destination;
+  pendingInstallerVersion = manifest.version;
+  return { ok: true, version: manifest.version, path: destination, size: result.size };
+}
+
+function psQuote(value) {
+  return "'" + String(value).replace(/'/g, "''") + "'";
+}
+
+function installPendingUpdate() {
+  if (!pendingInstallerPath || !fs.existsSync(pendingInstallerPath)) {
+    throw new Error('Установщик не скачан.');
+  }
+  if (process.env.PORTABLE_EXECUTABLE_FILE) {
+    throw new Error('Портативная версия не может обновить себя. Скачайте новый установщик и установите вручную.');
+  }
+
+  const scriptPath = path.join(app.getPath('temp'), 'StickerPrint-update-' + Date.now() + '.ps1');
+  const appExe = process.execPath;
+  const lines = [
+    '$ErrorActionPreference = "Continue"',
+    'Start-Sleep -Seconds 3',
+    '$p = Start-Process -FilePath ' + psQuote(pendingInstallerPath) + ' -ArgumentList "/S" -Wait -PassThru',
+    'Start-Sleep -Seconds 2',
+    'Remove-Item -LiteralPath ' + psQuote(pendingInstallerPath) + ' -Force -ErrorAction SilentlyContinue',
+    'Start-Process -FilePath ' + psQuote(appExe),
+    'Start-Sleep -Seconds 2',
+    'Remove-Item -LiteralPath ' + psQuote(scriptPath) + ' -Force -ErrorAction SilentlyContinue'
+  ];
+  fs.writeFileSync(scriptPath, '\uFEFF' + lines.join('\r\n'), 'utf8');
+
+  const child = spawn('powershell.exe', [
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy', 'Bypass',
+    '-File', scriptPath
+  ], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true
+  });
+  child.unref();
+
+  setTimeout(() => app.exit(0), 700);
+  return { ok: true, version: pendingInstallerVersion || '' };
+}
+
+async function autoCheckUpdates() {
+  if (IS_SMOKE) return;
+  const settings = loadUpdateSettings();
+  if (!settings.autoCheck || !settings.source) return;
+  try {
+    const result = await checkForUpdates(settings.source);
+    saveUpdateSettings({ source: settings.source, autoCheck: settings.autoCheck, lastCheckAt: result.checkedAt });
+    if (result.hasUpdate && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('update:available', result);
+    }
+  } catch (err) {
+    console.error('update check failed:', err.message);
+  }
+}
+
+function registerUpdateIpc() {
+  ipcMain.handle('update:get-settings', () => {
+    const settings = loadUpdateSettings();
+    return { ok: true, settings: settings, currentVersion: app.getVersion() };
+  });
+
+  ipcMain.handle('update:set-settings', (event, payload) => {
+    const current = loadUpdateSettings();
+    const source = payload && typeof payload.source === 'string' ? payload.source.trim() : current.source;
+    const autoCheck = payload && typeof payload.autoCheck === 'boolean' ? payload.autoCheck : current.autoCheck;
+    saveUpdateSettings({ source: source, autoCheck: autoCheck, lastCheckAt: current.lastCheckAt });
+    return { ok: true };
+  });
+
+  ipcMain.handle('update:check', async (event, source) => {
+    try {
+      const current = loadUpdateSettings();
+      const useSource = typeof source === 'string' && source.trim() ? source.trim() : current.source;
+      if (!useSource) return { ok: false, error: 'Укажите папку или URL с updates.json.' };
+      saveUpdateSettings({ source: useSource, autoCheck: current.autoCheck, lastCheckAt: current.lastCheckAt });
+      const result = await checkForUpdates(useSource);
+      saveUpdateSettings({ source: useSource, autoCheck: current.autoCheck, lastCheckAt: result.checkedAt });
+      return result;
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('update:download', async () => {
+    try {
+      return await downloadUpdateFile();
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('update:install', async () => {
+    try {
+      return installPendingUpdate();
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('update:pick-installer', async () => {
+    const picked = await dialog.showOpenDialog(mainWindow, {
+      title: 'Выбрать установщик обновления',
+      properties: ['openFile'],
+      filters: [{ name: 'Установщик StickerPrint', extensions: ['exe'] }]
+    });
+    if (picked.canceled || !picked.filePaths.length) return { ok: false, canceled: true };
+    return { ok: true, path: picked.filePaths[0], fileName: path.basename(picked.filePaths[0]) };
+  });
+
+  ipcMain.handle('update:install-file', async (event, filePath) => {
+    try {
+      const target = String(filePath || '');
+      if (!target || !fs.existsSync(target) || !/\.exe$/i.test(target)) {
+        return { ok: false, error: 'Выберите файл установщика .exe.' };
+      }
+      if (fs.statSync(target).size < 1024 * 1024) {
+        return { ok: false, error: 'Файл установщика слишком маленький.' };
+      }
+      pendingInstallerPath = target;
+      pendingInstallerVersion = '';
+      return installPendingUpdate();
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+}
+
+function registerTemplateFileIpc() {  ipcMain.handle('template:open-dialog', async () => {
+    const picked = await dialog.showOpenDialog(mainWindow, {
+      title: 'Открыть шаблон',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Шаблоны StickerPrint', extensions: ['sticker', 'json'] },
+        { name: 'BarTender', extensions: ['btw'] },
+        { name: 'Все файлы', extensions: ['*'] }
+      ]
+    });
+    if (picked.canceled || !picked.filePaths.length) return { ok: false, canceled: true };
+    return readTemplateFile(picked.filePaths[0]);
+  });
+
+  ipcMain.handle('template:open-path', (event, filePath) => readTemplateFile(filePath));
+
+  ipcMain.handle('template:save-as', async (event, payload) => {
+    const data = payload && payload.payload ? payload.payload : payload;
+    const name = payload && payload.name ? payload.name : (data && data.template && data.template.name) || 'label';
+    const picked = await dialog.showSaveDialog(mainWindow, {
+      title: 'Сохранить шаблон',
+      defaultPath: path.join(app.getPath('documents'), safeFileName(name) + '.sticker'),
+      filters: [{ name: 'Шаблон StickerPrint', extensions: ['sticker'] }]
+    });
+    if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
+    fs.writeFileSync(picked.filePath, JSON.stringify(data, null, 2), 'utf8');
+    return { ok: true, path: picked.filePath };
+  });
+
+  ipcMain.handle('shell:show-item', (event, filePath) => {
+    if (filePath && fs.existsSync(filePath)) {
+      shell.showItemInFolder(filePath);
+      return { ok: true };
+    }
+    return { ok: false, error: 'Файл не найден.' };
+  });
+
+  ipcMain.handle('app:take-open-file', () => {
+    const value = pendingOpenPath;
+    pendingOpenPath = null;
+    return value;
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -638,6 +1259,163 @@ async function runMouseSmoke(win) {
   };
 }
 
+async function runBarcodeDragSmoke(win, outDir) {
+  const start = await win.webContents.executeJavaScript(`(() => {
+    const t = SP.store.active();
+    const el = t.elements.find((e) => e.type === 'barcode');
+    if (!el) return null;
+    SP.store.selectElement(el.id);
+    SP.designer.render();
+    const node = document.querySelector('#canvas-label [data-el-id="' + el.id + '"]');
+    if (!node) return null;
+    const svg = node.querySelector('svg');
+    const nr = node.getBoundingClientRect();
+    const sr = svg ? svg.getBoundingClientRect() : null;
+    return {
+      id: el.id, x: el.x, y: el.y,
+      center: { x: nr.x + nr.width / 2, y: nr.y + nr.height / 2 },
+      node: { x: nr.x, y: nr.y, w: nr.width, h: nr.height },
+      svg: sr ? { x: sr.x, y: sr.y, w: sr.width, h: sr.height } : null
+    };
+  })()`);
+  if (!start) return { ok: false, error: 'no barcode element' };
+
+  const readRects = `(() => {
+    const el = SP.store.selectedElement();
+    if (!el) return null;
+    const node = document.querySelector('#canvas-label [data-el-id="' + el.id + '"]');
+    if (!node) return null;
+    const svg = node.querySelector('svg');
+    const nr = node.getBoundingClientRect();
+    const sr = svg ? svg.getBoundingClientRect() : null;
+    const box = document.querySelector('.sel-box');
+    const br = box ? box.getBoundingClientRect() : null;
+    return {
+      ex: el.x, ey: el.y,
+      node: { x: nr.x, y: nr.y, w: nr.width, h: nr.height },
+      svg: sr ? { x: sr.x, y: sr.y, w: sr.width, h: sr.height } : null,
+      box: br ? { x: br.x, y: br.y, w: br.width, h: br.height } : null
+    };
+  })()`;
+
+  const from = start.center;
+  const to = { x: from.x + 60, y: from.y + 30 };
+  win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(from.x), y: Math.round(from.y) });
+  await delay(40);
+  win.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(from.x), y: Math.round(from.y), button: 'left', clickCount: 1 });
+  await delay(40);
+  win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(from.x + 30), y: Math.round(from.y + 15) });
+  await delay(150);
+  const mid = await win.webContents.executeJavaScript(readRects);
+  const midShot = await win.webContents.capturePage();
+  fs.writeFileSync(path.join(outDir, 'barcode-mid.png'), midShot.toPNG());
+  win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(to.x), y: Math.round(to.y) });
+  await delay(80);
+  win.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(to.x), y: Math.round(to.y), button: 'left', clickCount: 1 });
+  await delay(200);
+  const end = await win.webContents.executeJavaScript(readRects);
+  const endShot = await win.webContents.capturePage();
+  fs.writeFileSync(path.join(outDir, 'barcode-after.png'), endShot.toPNG());
+
+  await win.webContents.executeJavaScript('SP.store.undo(); SP.designer.render();');
+  await delay(100);
+
+  const dx = mid ? mid.node.x - start.node.x : 0;
+  const sdx = mid && mid.svg ? mid.svg.x - start.svg.x : null;
+  const bdx = mid && mid.box ? mid.box.x - (start.node.x) : null;
+  return {
+    ok: !!mid && !!end && mid.ex > start.x + 1 && !!mid.svg && Math.abs(sdx - dx) < 1.5 && Math.abs(mid.svg.x - mid.node.x - (start.svg.x - start.node.x)) < 2,
+    start,
+    mid,
+    end,
+    delta: { node: dx, svg: sdx, box: bdx }
+  };
+}
+
+async function runFileFormatSmoke(win, outDir) {
+  const png = fs.readFileSync(path.join(outDir, 'app.png'));
+  const markerText = 'ТЕСТ BTW 123';
+  const chars = Buffer.from(markerText, 'utf16le');
+  const marker = Buffer.concat([Buffer.from([0xff, 0xfe, 0xff, chars.length / 2]), chars]);
+  const header = Buffer.concat([
+    Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+    Buffer.alloc(48, 0x11)
+  ]);
+  const btwPath = path.join(outDir, 'sample.btw');
+  fs.writeFileSync(btwPath, Buffer.concat([header, marker, png, Buffer.alloc(32, 0x22)]));
+  const btw = readTemplateFile(btwPath);
+
+  const template = await win.webContents.executeJavaScript(
+    'SP.store.exportTemplate(SP.store.active().id)'
+  );
+  const stickerPath = path.join(outDir, 'sample.sticker');
+  fs.writeFileSync(stickerPath, JSON.stringify({
+    format: 'stickerprint',
+    formatVersion: 1,
+    app: 'StickerPrint',
+    savedAt: new Date().toISOString(),
+    template: template
+  }, null, 2), 'utf8');
+  const sticker = readTemplateFile(stickerPath);
+
+  return {
+    ok: btw.ok && btw.kind === 'btw' && !!btw.preview &&
+      btw.texts.indexOf(markerText) >= 0 &&
+      sticker.ok && sticker.kind === 'template' && sticker.data.name === template.name,
+    btw: {
+      ok: btw.ok,
+      kind: btw.kind,
+      preview: btw.preview ? { width: btw.preview.width, height: btw.preview.height, bytes: btw.preview.bytes } : null,
+      texts: btw.texts ? btw.texts.slice(0, 5) : []
+    },
+    sticker: {
+      ok: sticker.ok,
+      kind: sticker.kind,
+      name: sticker.data ? sticker.data.name : null
+    }
+  };
+}
+
+async function runUpdateSmoke(outDir) {
+  const dir = path.join(outDir, 'update-src');
+  fs.mkdirSync(dir, { recursive: true });
+  const fileName = 'StickerPrint-Setup-99.0.0.exe';
+  const dummy = Buffer.alloc(1200 * 1024, 0);
+  dummy[0] = 0x4d;
+  dummy[1] = 0x5a;
+  const exePath = path.join(dir, fileName);
+  fs.writeFileSync(exePath, dummy);
+  const sha256 = crypto.createHash('sha256').update(dummy).digest('hex');
+  fs.writeFileSync(path.join(dir, 'updates.json'), JSON.stringify({
+    version: '99.0.0',
+    file: fileName,
+    sha256: sha256,
+    size: dummy.length,
+    notes: 'Автотест обновления'
+  }, null, 2), 'utf8');
+
+  const checked = await checkForUpdates(dir);
+  const download = await downloadUpdateFile();
+  let hashOk = false;
+  if (download.ok && fs.existsSync(download.path)) {
+    hashOk = crypto.createHash('sha256').update(fs.readFileSync(download.path)).digest('hex') === sha256;
+    fs.unlinkSync(download.path);
+  }
+  pendingInstallerPath = '';
+  pendingInstallerVersion = '';
+
+  return {
+    ok: checked.ok && checked.hasUpdate && checked.latest === '99.0.0' && download.ok && hashOk,
+    checked: {
+      current: checked.current,
+      latest: checked.latest,
+      hasUpdate: checked.hasUpdate,
+      notes: checked.notes
+    },
+    download: { ok: download.ok, size: download.size || 0, hashOk: hashOk }
+  };
+}
+
 async function runSmoke(win) {
   const outDir = path.join(APP_ROOT, 'smoke');
   fs.mkdirSync(outDir, { recursive: true });
@@ -674,6 +1452,8 @@ async function runSmoke(win) {
   let thermal = { ok: false };
   let sheet = { ok: false };
   let allElements = { ok: false };
+  let fileFormats = { ok: false };
+  let updates = { ok: false };
   try {
     thermal = await smokePrint(thermalPayload, outDir, 'thermal');
 
@@ -686,6 +1466,8 @@ async function runSmoke(win) {
       'window.__SP_SMOKE_ALL_JOB__ ? window.__SP_SMOKE_ALL_JOB__() : null'
     );
     allElements = await smokePrint(allPayload, outDir, 'all-elements');
+    fileFormats = await runFileFormatSmoke(win, outDir);
+    updates = await runUpdateSmoke(outDir);
   } catch (err) {
     errors.push('print: ' + err.message);
   }
@@ -698,12 +1480,14 @@ async function runSmoke(win) {
   fs.writeFileSync(path.join(outDir, 'app-print.png'), printScreen.toPNG());
 
   let mouse = { ok: false };
+  let barcodeDrag = { ok: false };
   try {
     await win.webContents.executeJavaScript(
       '(() => { const t = SP.store.templates().find((x) => x.printMode === "thermal"); if (t) SP.store.setActive(t.id); SP.store.setTab("design"); SP.designer.render(); return true; })()'
     );
     await delay(600);
     mouse = await runMouseSmoke(win);
+    barcodeDrag = await runBarcodeDragSmoke(win, outDir);
   } catch (err) {
     errors.push('mouse: ' + err.message);
   }
@@ -732,12 +1516,41 @@ async function runSmoke(win) {
     errors.push('print-check-modal: ' + err.message);
   }
 
+  try {
+    const btwResult = readTemplateFile(path.join(outDir, 'sample.btw'));
+    const btwOutcome = await win.webContents.executeJavaScript(
+      '(() => { try { SP.templatesUI.handleOpenResult(' + JSON.stringify(btwResult) + '); return "ok"; } catch (err) { return "ERR: " + (err && (err.stack || err.message) || err); } })()'
+    );
+    if (btwOutcome !== 'ok') errors.push('btw-modal: ' + btwOutcome);
+    await delay(450);
+    const btwShot = await win.webContents.capturePage();
+    fs.writeFileSync(path.join(outDir, 'app-btw.png'), btwShot.toPNG());
+    await win.webContents.executeJavaScript('(() => { const b = document.querySelector(".modal-close"); if (b) b.click(); return true; })()');
+    await delay(150);
+  } catch (err) {
+    errors.push('btw-modal: ' + err.message);
+  }
+
+  try {
+    await win.webContents.executeJavaScript('SP.updates.open();');
+    await delay(500);
+    const updateShot = await win.webContents.capturePage();
+    fs.writeFileSync(path.join(outDir, 'app-updates.png'), updateShot.toPNG());
+    await win.webContents.executeJavaScript('(() => { const b = document.querySelector(".modal-close"); if (b) b.click(); return true; })()');
+    await delay(150);
+  } catch (err) {
+    errors.push('updates-modal: ' + err.message);
+  }
+
   const summary = {
     renderer: report,
     thermal,
     sheet,
     allElements,
+    fileFormats,
+    updates,
     mouse,
+    barcodeDrag,
     consoleErrors: errors
   };
   fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(summary, null, 2));
@@ -751,6 +1564,9 @@ async function runSmoke(win) {
     allElements.counts.images >= 1 &&
     allElements.counts.barcodes >= 1 &&
     mouse.ok &&
+    barcodeDrag.ok &&
+    fileFormats.ok &&
+    updates.ok &&
     errors.length === 0;
   app.exit(passed ? 0 : 1);
 }
@@ -763,7 +1579,12 @@ const gotLock = IS_SMOKE || app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (event, argv) => {
+    const file = findLaunchFile(argv);
+    if (file) {
+      pendingOpenPath = file;
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('app:open-file', file);
+    }
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();

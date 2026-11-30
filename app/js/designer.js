@@ -8,11 +8,14 @@
   var store = SP.store;
 
   var area = null;
+  var viewport = null;
   var stage = null;
   var labelHost = null;
   var gridEl = null;
   var overlay = null;
   var infoEl = null;
+  var rulerTop = null;
+  var rulerLeft = null;
 
   var scale = 1;
   var pxPerMm = U.PX_PER_MM;
@@ -33,12 +36,101 @@
     if (zoom !== 'fit' && zoom != null) {
       return U.clamp(Number(zoom) || 1, 0.1, 6);
     }
-    if (!area) return 1;
+    if (!viewport) return 1;
     var naturalW = template.widthMm * U.PX_PER_MM;
     var naturalH = template.heightMm * U.PX_PER_MM;
-    var availW = Math.max(120, area.clientWidth - 72);
-    var availH = Math.max(120, area.clientHeight - 104);
+    var availW = Math.max(80, viewport.clientWidth - 48);
+    var availH = Math.max(80, viewport.clientHeight - 48);
     return U.clamp(Math.min(availW / naturalW, availH / naturalH), 0.12, 2.2);
+  }
+
+  function drawRulers(t) {
+    if (!rulerTop || !rulerLeft || !viewport || !stage || !t) return;
+    var dpr = window.devicePixelRatio || 1;
+    var viewW = viewport.clientWidth;
+    var viewH = viewport.clientHeight;
+    if (!viewW || !viewH) return;
+
+    var topH = 22;
+    var leftW = 22;
+    rulerTop.width = Math.max(1, Math.round(viewW * dpr));
+    rulerTop.height = Math.round(topH * dpr);
+    rulerLeft.width = Math.round(leftW * dpr);
+    rulerLeft.height = Math.max(1, Math.round(viewH * dpr));
+
+    var tc = rulerTop.getContext('2d');
+    var lc = rulerLeft.getContext('2d');
+    tc.setTransform(dpr, 0, 0, dpr, 0, 0);
+    lc.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    tc.fillStyle = '#fbfcfe';
+    tc.fillRect(0, 0, viewW, topH);
+    lc.fillStyle = '#fbfcfe';
+    lc.fillRect(0, 0, leftW, viewH);
+
+    var viewRect = viewport.getBoundingClientRect();
+    var stageRect = stage.getBoundingClientRect();
+    var originX = stageRect.left - viewRect.left;
+    var originY = stageRect.top - viewRect.top;
+    var labelW = t.widthMm * pxPerMm;
+    var labelH = t.heightMm * pxPerMm;
+
+    tc.fillStyle = 'rgba(37, 99, 235, 0.075)';
+    tc.fillRect(originX, 0, labelW, topH);
+    lc.fillStyle = 'rgba(37, 99, 235, 0.075)';
+    lc.fillRect(0, originY, leftW, labelH);
+
+    var labelStep = 10;
+    if (pxPerMm * 10 < 34) labelStep = 20;
+    if (pxPerMm * 20 < 34) labelStep = 50;
+    if (pxPerMm * 50 < 34) labelStep = 100;
+    var minorStep = pxPerMm >= 4 ? 1 : (pxPerMm * 5 >= 8 ? 5 : 10);
+
+    tc.strokeStyle = '#c7cfda';
+    tc.fillStyle = '#7c8593';
+    tc.font = '8px "Segoe UI", Arial, sans-serif';
+    tc.textAlign = 'center';
+    tc.textBaseline = 'top';
+    tc.lineWidth = 1;
+
+    var firstMm = Math.floor((0 - originX) / pxPerMm);
+    var lastMm = Math.ceil((viewW - originX) / pxPerMm);
+    var startMm = Math.floor(firstMm / minorStep) * minorStep;
+    for (var mm = startMm; mm <= lastMm + 0.001; mm += minorStep) {
+      var x = originX + mm * pxPerMm;
+      if (x < -1 || x > viewW + 1) continue;
+      var xx = Math.round(x) + 0.5;
+      var isLabel = Math.abs(mm % labelStep) < 0.001;
+      var len = isLabel ? 11 : (Math.abs(mm % 5) < 0.001 ? 7 : 4);
+      tc.beginPath();
+      tc.moveTo(xx, topH);
+      tc.lineTo(xx, topH - len);
+      tc.stroke();
+      if (isLabel) tc.fillText(String(Math.round(mm)), xx, 3);
+    }
+
+    lc.strokeStyle = '#c7cfda';
+    lc.fillStyle = '#7c8593';
+    lc.font = '8px "Segoe UI", Arial, sans-serif';
+    lc.textAlign = 'left';
+    lc.textBaseline = 'middle';
+    lc.lineWidth = 1;
+
+    var firstMmY = Math.floor((0 - originY) / pxPerMm);
+    var lastMmY = Math.ceil((viewH - originY) / pxPerMm);
+    var startMmY = Math.floor(firstMmY / minorStep) * minorStep;
+    for (var my = startMmY; my <= lastMmY + 0.001; my += minorStep) {
+      var y = originY + my * pxPerMm;
+      if (y < -1 || y > viewH + 1) continue;
+      var yy = Math.round(y) + 0.5;
+      var isLabelY = Math.abs(my % labelStep) < 0.001;
+      var lenY = isLabelY ? 11 : (Math.abs(my % 5) < 0.001 ? 7 : 4);
+      lc.beginPath();
+      lc.moveTo(leftW, yy);
+      lc.lineTo(leftW - lenY, yy);
+      lc.stroke();
+      if (isLabelY) lc.fillText(String(Math.round(my)), 3, yy);
+    }
   }
 
   function render() {
@@ -59,6 +151,8 @@
 
     var values = M.sampleValues(t);
     SP.render.renderLabelInto(labelHost, t, values, { mode: 'screen', scale: scale });
+
+    drawRulers(t);
 
     var gridOn = store.state.view.grid && document.getElementById('chk-grid').checked;
     gridEl.style.backgroundSize = (5 * pxPerMm) + 'px ' + (5 * pxPerMm) + 'px';
@@ -322,11 +416,14 @@
 
   function init() {
     area = document.getElementById('canvas-area');
+    viewport = document.getElementById('canvas-viewport');
     stage = document.getElementById('canvas-stage');
     labelHost = document.getElementById('canvas-label');
     gridEl = document.getElementById('canvas-grid');
     overlay = document.getElementById('selection-layer');
     infoEl = document.getElementById('canvas-info');
+    rulerTop = document.getElementById('ruler-top');
+    rulerLeft = document.getElementById('ruler-left');
 
     document.getElementById('element-palette').addEventListener('click', function (event) {
       var btn = U.closest(event.target, '[data-add]');
@@ -368,8 +465,18 @@
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(function () {
         if (store.state.view.zoom === 'fit') render();
+        else drawRulers(store.active());
       }, 120);
     });
+
+    var rulerFrame = null;
+    viewport.addEventListener('scroll', function () {
+      if (rulerFrame) return;
+      rulerFrame = requestAnimationFrame(function () {
+        rulerFrame = null;
+        drawRulers(store.active());
+      });
+    }, { passive: true });
 
     area.addEventListener('wheel', function (event) {
       if (!event.ctrlKey) return;

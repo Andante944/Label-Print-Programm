@@ -16,11 +16,18 @@
     countEl = document.getElementById('template-count');
 
     document.getElementById('btn-new-template').addEventListener('click', openNewTemplate);
-    document.getElementById('btn-import-template').addEventListener('click', importTemplate);
+    document.getElementById('btn-import-template').addEventListener('click', openTemplateDialog);
+    document.getElementById('btn-save-template').addEventListener('click', function () {
+      if (store.active()) exportTemplate(store.active().id);
+    });
     document.getElementById('btn-open-data').addEventListener('click', function () {
       if (window.desktop && window.desktop.openDataFolder) window.desktop.openDataFolder();
       else ui.toast('Папка данных доступна в приложении StickerPrint', 'warn');
     });
+
+    if (window.desktop && window.desktop.onOpenFile) {
+      window.desktop.onOpenFile(function (filePath) { openPath(filePath); });
+    }
 
     listEl.addEventListener('click', onListClick);
     listEl.addEventListener('dblclick', function (event) {
@@ -65,7 +72,7 @@
         '<button type="button" data-action="duplicate" title="Дублировать">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5h10"/></svg>' +
         '</button>' +
-        '<button type="button" data-action="export" title="Экспорт">' +
+        '<button type="button" data-action="export" title="Сохранить как…">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>' +
         '</button>' +
         '<button type="button" data-action="delete" class="danger" title="Удалить">' +
@@ -217,56 +224,206 @@
     });
   }
 
-  async function importTemplate() {
+  async function openTemplateDialog() {
     try {
-      if (window.desktop && window.desktop.importTemplate) {
-        var result = await window.desktop.importTemplate();
+      if (window.desktop && window.desktop.openTemplateDialog) {
+        var result = await window.desktop.openTemplateDialog();
         if (!result || result.canceled) return;
-        if (!result.ok) throw new Error(result.error || 'Ошибка импорта');
-        var created = store.importTemplate(result.data);
-        store.setTab('design');
-        ui.toast('Импортирован шаблон «' + (created ? created.name : '') + '»', 'ok');
+        handleOpenResult(result);
         return;
       }
+
       var input = document.createElement('input');
       input.type = 'file';
-      input.accept = '.json,application/json';
+      input.accept = '.sticker,.json,application/json';
       input.addEventListener('change', function () {
         var file = input.files && input.files[0];
         if (!file) return;
-        var reader = new FileReader();
-        reader.onload = function () {
+        U.readTextFile(file, function (text) {
           try {
-            var created = store.importTemplate(JSON.parse(reader.result));
-            ui.toast('Импортирован шаблон «' + created.name + '»', 'ok');
+            handleOpenResult({
+              ok: true,
+              kind: 'template',
+              fileName: file.name,
+              data: JSON.parse(text)
+            });
           } catch (err) {
-            ui.toast('Не удалось импортировать: ' + err.message, 'error');
+            ui.toast('Не удалось открыть файл: ' + err.message, 'error');
           }
-        };
-        reader.readAsText(file, 'utf-8');
+        });
       });
       input.click();
     } catch (err) {
-      ui.toast('Не удалось импортировать шаблон: ' + err.message, 'error');
+      ui.toast('Не удалось открыть шаблон: ' + err.message, 'error');
+    }
+  }
+
+  async function openPath(filePath, attempt) {
+    if (!filePath) return;
+    if (!store.templates().length && (attempt || 0) < 20) {
+      setTimeout(function () { openPath(filePath, (attempt || 0) + 1); }, 250);
+      return;
+    }
+    try {
+      if (window.desktop && window.desktop.openTemplatePath) {
+        var result = await window.desktop.openTemplatePath(filePath);
+        handleOpenResult(result);
+      } else {
+        ui.toast('Открытие файлов доступно в приложении StickerPrint', 'warn');
+      }
+    } catch (err) {
+      ui.toast('Не удалось открыть файл: ' + err.message, 'error');
+    }
+  }
+
+  function handleOpenResult(result) {
+    if (!result) return;
+    if (result.canceled) return;
+    if (!result.ok) {
+      ui.toast(result.error || 'Не удалось открыть файл', 'error');
+      return;
+    }
+    if (result.kind === 'btw') {
+      showBtwModal(result);
+      return;
+    }
+    try {
+      var created = store.importTemplate(result.data);
+      store.setTab('design');
+      ui.toast('Открыт шаблон «' + (created ? created.name : '') + '»', 'ok');
+    } catch (err) {
+      ui.toast('Не удалось открыть шаблон: ' + err.message, 'error');
+    }
+  }
+
+  function showBtwModal(result) {
+    var preview = result.preview;
+    var baseName = String(result.fileName || 'BarTender').replace(/\.btw$/i, '');
+    var width = 58;
+    var height = 40;
+    if (preview && preview.width && preview.height) {
+      height = U.clamp(U.round(58 * preview.height / preview.width, 1), 10, 420);
+    }
+    var texts = result.texts || [];
+
+    var previewHtml = preview
+      ? '<div class="btw-preview"><img src="' + preview.dataUrl + '" alt="Превью этикетки из BarTender"></div>'
+      : '<div class="btw-empty">Превью внутри файла не найдено — можно создать пустой шаблон нужного размера и повторить дизайн вручную.</div>';
+
+    var textsHtml = texts.length
+      ? '<details class="btw-texts"><summary>Текстовые строки из файла (' + texts.length + ')</summary>' +
+        '<div class="btw-text-list">' + texts.slice(0, 100).map(function (text) {
+          return '<div>' + U.escapeHtml(text) + '</div>';
+        }).join('') + '</div></details>'
+      : '';
+
+    var bodyHtml = '<div class="modal-message">' +
+      '<p><b>' + U.escapeHtml(result.fileName || '') + '</b> — файл BarTender. Формат закрытый: объекты (текст, штрихкоды, привязки к данным) нельзя импортировать как элементы.</p>' +
+      (preview
+        ? '<p>Мы извлекли картинку-превью. Создайте шаблон с подложкой, обведите элементы заново и сохраните в <b>.sticker</b> — дальше редактирование и печать идут без BarTender.</p>'
+        : '<p>Создайте шаблон нужного размера и повторите дизайн вручную. Сохранять будем в <b>.sticker</b>.</p>') +
+      previewHtml +
+      '<div class="insp-2col" style="margin-top:12px">' +
+      '<div><label class="mini-label">Ширина, мм</label><input id="btw-width" class="input" type="number" min="10" max="420" step="0.5" value="' + width + '"></div>' +
+      '<div><label class="mini-label">Высота, мм</label><input id="btw-height" class="input" type="number" min="10" max="420" step="0.5" value="' + height + '"></div>' +
+      '</div>' +
+      textsHtml +
+      '<div class="hint">Подложка кладётся на фон с прозрачностью 40%. Её можно скрыть или удалить в разделе «Слои».</div>' +
+      '</div>';
+
+    var bodyNode = document.createElement('div');
+    bodyNode.innerHTML = bodyHtml;
+
+    ui.modal({
+      title: 'Открыть файл BarTender',
+      width: 'wide',
+      body: bodyNode,
+      actions: [
+        {
+          label: 'Открыть папку',
+          onClick: function () {
+            if (window.desktop && window.desktop.showItemInFolder && result.filePath) {
+              window.desktop.showItemInFolder(result.filePath);
+            }
+            return false;
+          }
+        },
+        { label: 'Только посмотреть' },
+        {
+          label: 'Создать шаблон с подложкой',
+          kind: 'primary',
+          onClick: function (close, bodyEl) {
+            var w = U.clamp(U.number(bodyEl.querySelector('#btw-width').value, 58), 10, 420);
+            var h = U.clamp(U.number(bodyEl.querySelector('#btw-height').value, 40), 10, 420);
+            var template = M.createTemplate({
+              name: baseName + ' — из BarTender',
+              widthMm: w,
+              heightMm: h,
+              starter: false
+            });
+            if (preview) {
+              var image = M.factory('image', {
+                x: 0, y: 0, w: w, h: h,
+                src: preview.dataUrl,
+                fit: 'fill',
+                opacity: 0.4
+              });
+              template.elements.unshift(image);
+            }
+            store.addTemplate(template);
+            store.setTab('design');
+            ui.toast(preview
+              ? 'Создан шаблон с подложкой. Обведите элементы заново и сохраните как .sticker.'
+              : 'Создан пустой шаблон. Разместите элементы и сохраните как .sticker.', 'ok', { timeout: 6500 });
+            close();
+          }
+        }
+      ]
+    });
+
+    if (preview && preview.width && preview.height) {
+      var ratio = preview.height / preview.width;
+      var widthInput = bodyNode.querySelector('#btw-width');
+      var heightInput = bodyNode.querySelector('#btw-height');
+      widthInput.addEventListener('input', function () {
+        var w = U.number(widthInput.value, 0);
+        if (w >= 10) heightInput.value = U.clamp(U.round(w * ratio, 1), 10, 420);
+      });
+      heightInput.addEventListener('input', function () {
+        var h = U.number(heightInput.value, 0);
+        if (h >= 10) widthInput.value = U.clamp(U.round(h / ratio, 1), 10, 420);
+      });
     }
   }
 
   async function exportTemplate(id) {
-    var payload = store.exportTemplate(id);
-    if (!payload) return;
-    if (window.desktop && window.desktop.exportTemplate) {
-      var result = await window.desktop.exportTemplate(payload);
-      if (result && result.ok) ui.toast('Шаблон сохранён: ' + result.path, 'ok');
+    var template = store.exportTemplate(id);
+    if (!template) return;
+    var payload = {
+      format: 'stickerprint',
+      formatVersion: 1,
+      app: 'StickerPrint',
+      savedAt: new Date().toISOString(),
+      template: template
+    };
+
+    if (window.desktop && window.desktop.saveTemplateFile) {
+      var result = await window.desktop.saveTemplateFile(payload, template.name);
+      if (result && result.ok) ui.toast('Шаблон сохранён: ' + result.path, 'ok', { timeout: 6500 });
       else if (result && !result.canceled) ui.toast(result.error || 'Не удалось сохранить', 'error');
       return;
     }
-    U.downloadText(U.safeFileName(payload.name) + '.json', JSON.stringify(payload, null, 2), 'application/json');
-    ui.toast('Шаблон скачан', 'ok');
+
+    U.downloadText(U.safeFileName(template.name) + '.sticker', JSON.stringify(payload, null, 2), 'application/json');
+    ui.toast('Шаблон сохранён в .sticker', 'ok');
   }
 
   SP.templatesUI = {
     init: init,
     render: render,
-    exportTemplate: exportTemplate
+    exportTemplate: exportTemplate,
+    openTemplateDialog: openTemplateDialog,
+    openPath: openPath,
+    handleOpenResult: handleOpenResult
   };
 })(window);

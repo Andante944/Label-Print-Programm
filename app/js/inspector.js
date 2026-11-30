@@ -101,7 +101,7 @@
       colorRow('Фон', 'template', 'background', t.background) +
       '<div class="insp-actions" style="margin-top:9px">' +
       '<button type="button" class="btn btn-soft" data-action="duplicate-template">Дублировать</button>' +
-      '<button type="button" class="btn btn-soft" data-action="export-template">Экспорт</button>' +
+      '<button type="button" class="btn btn-soft" data-action="export-template">Сохранить…</button>' +
       '<button type="button" class="btn btn-danger" data-action="delete-template">Удалить</button>' +
       '</div>'
     );

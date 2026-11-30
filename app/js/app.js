@@ -91,6 +91,16 @@
       if (document.querySelector('.modal-overlay')) return;
       var mod = event.ctrlKey || event.metaKey;
 
+      if (mod && isLetter(event, 'o')) {
+        event.preventDefault();
+        SP.templatesUI.openTemplateDialog();
+        return;
+      }
+      if (mod && event.shiftKey && isLetter(event, 's')) {
+        event.preventDefault();
+        if (store.active()) SP.templatesUI.exportTemplate(store.active().id);
+        return;
+      }
       if (mod && isLetter(event, 's')) {
         event.preventDefault();
         store.flush();
@@ -183,6 +193,7 @@
     SP.inspector.init();
     SP.dataUI.init();
     SP.print.init();
+    SP.updates.init();
     initTabs();
     initTopActions();
     initSaveState();
@@ -193,6 +204,13 @@
     setTabUI(store.state.tab || 'design');
     SP.designer.render();
     SP.dataUI.render();
+
+    if (window.desktop && window.desktop.takeOpenFile) {
+      try {
+        var pendingFile = await window.desktop.takeOpenFile();
+        if (pendingFile) SP.templatesUI.openPath(pendingFile);
+      } catch (err) { /* ignore */ }
+    }
 
     if (window.desktop && window.desktop.appInfo) {
       try {

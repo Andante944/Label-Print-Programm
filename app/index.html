@@ -55,7 +55,8 @@
         </div>
         <div class="template-list" id="template-list"></div>
         <div class="rail-bottom">
-          <button type="button" class="ghost-btn" id="btn-import-template">Импорт шаблона</button>
+          <button type="button" class="ghost-btn" id="btn-import-template">Открыть…</button>
+          <button type="button" class="ghost-btn" id="btn-save-template">Сохранить как…</button>
           <button type="button" class="ghost-btn" id="btn-open-data">Папка данных</button>
         </div>
       </aside>
@@ -104,10 +105,17 @@
 
           <div class="design-body">
             <div class="canvas-area" id="canvas-area">
-              <div class="canvas-stage" id="canvas-stage" tabindex="-1">
-                <div class="canvas-label" id="canvas-label"></div>
-                <div class="canvas-grid" id="canvas-grid"></div>
-                <div class="selection-layer" id="selection-layer"></div>
+              <div class="ruler-corner" title="Миллиметры">мм</div>
+              <canvas class="ruler ruler-top" id="ruler-top"></canvas>
+              <canvas class="ruler ruler-left" id="ruler-left"></canvas>
+              <div class="canvas-viewport" id="canvas-viewport">
+                <div class="canvas-board" id="canvas-board">
+                  <div class="canvas-stage" id="canvas-stage" tabindex="-1">
+                    <div class="canvas-label" id="canvas-label"></div>
+                    <div class="canvas-grid" id="canvas-grid"></div>
+                    <div class="selection-layer" id="selection-layer"></div>
+                  </div>
+                </div>
               </div>
               <div class="canvas-info" id="canvas-info"></div>
             </div>
@@ -179,6 +187,7 @@
   <script src="js/inspector.js"></script>
   <script src="js/data.js"></script>
   <script src="js/print.js"></script>
+  <script src="js/updates.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

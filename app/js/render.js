@@ -25,6 +25,7 @@
   }
 
   function applyBase(node, el, units) {
+    node.style.position = 'absolute';
     node.style.left = units.len(el.x);
     node.style.top = units.len(el.y);
     node.style.width = units.len(el.w);

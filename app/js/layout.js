@@ -15,10 +15,11 @@
     var usableH = Math.max(1, s.paperHeightMm - s.marginTop - s.marginBottom);
 
     var autoCols = Math.max(1, Math.floor((usableW + s.gapX) / (w + s.gapX)));
-    var cols = s.cols > 0 ? Math.min(s.cols, autoCols) : autoCols;
-    var rows = Math.max(1, Math.floor((usableH + s.gapY) / (h + s.gapY)));
-    cols = Math.max(1, Math.min(cols, Math.max(1, Math.floor((usableW + s.gapX) / (w + s.gapX)))));
-    rows = Math.max(1, Math.min(rows, Math.max(1, Math.floor((usableH + s.gapY) / (h + s.gapY)))));
+    var autoRows = Math.max(1, Math.floor((usableH + s.gapY) / (h + s.gapY)));
+    var requestedCols = Math.max(0, Math.round(U.number(s.cols, 0)));
+    var requestedRows = Math.max(0, Math.round(U.number(s.rows, 0)));
+    var cols = requestedCols > 0 ? Math.min(requestedCols, autoCols) : autoCols;
+    var rows = requestedRows > 0 ? Math.min(requestedRows, autoRows) : autoRows;
 
     var perPage = cols * rows;
     var positions = [];
@@ -36,6 +37,10 @@
       cols: cols,
       rows: rows,
       perPage: perPage,
+      autoCols: autoCols,
+      autoRows: autoRows,
+      requestedCols: requestedCols,
+      requestedRows: requestedRows,
       usableW: usableW,
       usableH: usableH,
       positions: positions

@@ -97,12 +97,19 @@
 
   function textNode(el, values, units) {
     var node = document.createElement('div');
-    var text = M.resolve(el.text, values);
-    node.textContent = text;
+    var content = document.createElement('div');
+    content.style.width = '100%';
+    content.style.minWidth = '0';
+    if (el.html && el.html.trim()) {
+      content.innerHTML = M.resolveHtml(el.html, values);
+    } else {
+      content.textContent = M.resolve(el.text, values);
+    }
+    node.appendChild(content);
     node.style.display = 'flex';
     node.style.flexDirection = 'column';
     node.style.justifyContent = el.valign === 'top' ? 'flex-start' : (el.valign === 'bottom' ? 'flex-end' : 'center');
-    node.style.alignItems = el.align === 'center' ? 'center' : (el.align === 'right' ? 'flex-end' : 'flex-start');
+    node.style.alignItems = 'stretch';
     node.style.textAlign = el.align || 'left';
     node.style.fontFamily = '"' + (el.fontFamily || 'Arial') + '", Arial, sans-serif';
     node.style.fontSize = units.font(el.fontSizePt || 10);

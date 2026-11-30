@@ -28,6 +28,11 @@
     if (window.desktop && window.desktop.onOpenFile) {
       window.desktop.onOpenFile(function (filePath) { openPath(filePath); });
     }
+    if (window.desktop && window.desktop.onOpenError) {
+      window.desktop.onOpenError(function (message) {
+        ui.toast(message || 'Не удалось открыть файл', 'error');
+      });
+    }
 
     listEl.addEventListener('click', onListClick);
     listEl.addEventListener('dblclick', function (event) {

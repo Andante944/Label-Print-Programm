@@ -120,6 +120,7 @@
       '<div class="side-meta"><span>Сетка</span><strong id="sheet-grid-val">' + grid.cols + ' × ' + grid.rows + ' = ' + grid.perPage + '</strong></div>' +
       '<div class="insp-2col" style="margin-top:7px">' +
       '<div><label class="mini-label">Колонок (0 авто)</label><input class="input compact" type="number" min="0" step="1" data-sheet-prop="cols" value="' + esc(s.cols) + '"></div>' +
+      '<div><label class="mini-label">Строк (0 авто)</label><input class="input compact" type="number" min="0" step="1" data-sheet-prop="rows" value="' + esc(s.rows) + '"></div>' +
       '<div><label class="mini-label">Пропуск ячеек</label><input class="input compact" type="number" min="0" step="1" data-sheet-prop="skip" value="' + esc(s.skip) + '"></div>' +
       '<div><label class="mini-label">Поле верх/низ</label><div class="nudge" style="gap:3px">' +
       '<input class="input compact" type="number" min="0" step="0.5" data-sheet-prop="marginTop" value="' + esc(s.marginTop) + '" title="Сверху">' +
@@ -135,7 +136,7 @@
       '</div></div>' +
       '<div><label class="mini-label">Бумага</label><div class="side-meta" style="padding:0"><strong>' + s.paperWidthMm + ' × ' + s.paperHeightMm + ' мм</strong></div></div>' +
       '</div>' +
-      '<button type="button" class="btn btn-ghost" style="width:100%;margin-top:7px;height:26px;font-size:11.5px" data-action="edit-sheet">Настроить в дизайне</button>' +
+      '<button type="button" class="btn btn-soft" style="width:100%;margin-top:7px;height:28px;font-size:11.5px" data-action="page-setup">Настройка страницы…</button>' +
       '</div>';
   }
 
@@ -344,6 +345,8 @@
       openPrinterProperties(store.state.lastPrinter);
     } else if (action === 'print-check') {
       openPrintCheck();
+    } else if (action === 'page-setup') {
+      if (SP.pageSetup) SP.pageSetup.open();
     } else if (action === 'offset') {
       var axis = actionEl.dataset.axis;
       var delta = Number(actionEl.dataset.delta);

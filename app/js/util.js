@@ -39,6 +39,55 @@
       .replace(/'/g, '&#39;');
   };
 
+  U.sanitizeRichHtml = function (html) {
+    var template = document.createElement('template');
+    template.innerHTML = String(html == null ? '' : html);
+    var allowedTags = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, S: 1, STRIKE: 1, BR: 1, DIV: 1, P: 1, SPAN: 1 };
+    var allowedStyles = ['color', 'background-color', 'font-size', 'font-weight', 'font-style', 'text-decoration', 'text-decoration-line', 'text-decoration-color', 'text-decoration-style', 'font-family', 'line-height'];
+    var blockedTags = ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'IMG', 'VIDEO', 'AUDIO', 'SVG', 'MATH', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT'];
+
+    function walk(parent) {
+      Array.prototype.slice.call(parent.childNodes).forEach(function (node) {
+        if (node.nodeType === 3) return;
+        if (node.nodeType !== 1) { node.remove(); return; }
+        var tag = node.tagName;
+        if (blockedTags.indexOf(tag) >= 0) { node.remove(); return; }
+        walk(node);
+
+        var styleText = node.getAttribute('style');
+        if (!allowedTags[tag]) {
+          while (node.firstChild) parent.insertBefore(node.firstChild, node);
+          node.remove();
+          return;
+        }
+
+        Array.prototype.slice.call(node.attributes).forEach(function (attr) {
+          node.removeAttribute(attr.name);
+        });
+
+        if (tag === 'SPAN' && styleText) {
+          var probe = document.createElement('span');
+          probe.setAttribute('style', styleText);
+          allowedStyles.forEach(function (prop) {
+            var value = probe.style.getPropertyValue(prop);
+            if (value && !/url\s*\(|expression|javascript:/i.test(value)) {
+              node.style.setProperty(prop, value);
+            }
+          });
+        }
+      });
+    }
+
+    walk(template.content);
+    return template.innerHTML;
+  };
+
+  U.htmlToText = function (html) {
+    var box = document.createElement('div');
+    box.innerHTML = U.sanitizeRichHtml(html);
+    return box.textContent || '';
+  };
+
   U.clone = function (value) {
     if (typeof structuredClone === 'function') return structuredClone(value);
     return JSON.parse(JSON.stringify(value));

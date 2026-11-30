@@ -1,6 +1,45 @@
 'use strict';
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+let dragDepth = 0;
+
+function hasFiles(event) {
+  const types = event.dataTransfer && event.dataTransfer.types;
+  if (!types) return false;
+  return Array.prototype.indexOf.call(types, 'Files') >= 0;
+}
+
+window.addEventListener('dragenter', (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  dragDepth++;
+  if (document.body) document.body.classList.add('is-file-drag');
+});
+
+window.addEventListener('dragover', (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'copy';
+});
+
+window.addEventListener('dragleave', (event) => {
+  if (!hasFiles(event)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth && document.body) document.body.classList.remove('is-file-drag');
+});
+
+window.addEventListener('drop', (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  dragDepth = 0;
+  if (document.body) document.body.classList.remove('is-file-drag');
+  const files = Array.prototype.slice.call(event.dataTransfer.files || []);
+  const paths = files.map((file) => {
+    try { return webUtils.getPathForFile(file); } catch { return ''; }
+  }).filter(Boolean);
+  if (paths.length) ipcRenderer.send('files:dropped', paths);
+});
 
 contextBridge.exposeInMainWorld('desktop', {
   isDesktop: true,
@@ -22,6 +61,9 @@ contextBridge.exposeInMainWorld('desktop', {
   takeOpenFile: () => ipcRenderer.invoke('app:take-open-file'),
   onOpenFile: (callback) => {
     ipcRenderer.on('app:open-file', (event, filePath) => callback(filePath));
+  },
+  onOpenError: (callback) => {
+    ipcRenderer.on('app:open-error', (event, message) => callback(message));
   },
   getUpdateSettings: () => ipcRenderer.invoke('update:get-settings'),
   setUpdateSettings: (payload) => ipcRenderer.invoke('update:set-settings', payload),

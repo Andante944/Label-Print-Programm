@@ -1,0 +1,480 @@
+/* StickerPrint — настройка страницы: бумага, поля, колонки, строки, зазоры */
+(function (global) {
+  'use strict';
+
+  var SP = global.SP = global.SP || {};
+  var U = SP.util;
+  var M = SP.model;
+  var store = SP.store;
+  var ui = SP.ui;
+
+  var PAPER_PRESETS = [
+    { id: 'a4', name: 'A4 — 210 × 297 мм', w: 210, h: 297 },
+    { id: 'a5', name: 'A5 — 148 × 210 мм', w: 148, h: 210 },
+    { id: 'letter', name: 'Letter — 216 × 279 мм', w: 216, h: 279 },
+    { id: 'custom', name: 'Свой размер' }
+  ];
+
+  var modal = null;
+  var draft = null;
+  var refs = {};
+  var resizeHandler = null;
+
+  function esc(value) { return U.escapeHtml(value); }
+
+  function getPath(object, path) {
+    return path.split('.').reduce(function (acc, key) {
+      return acc == null ? undefined : acc[key];
+    }, object);
+  }
+
+  function setPath(object, path, value) {
+    var parts = path.split('.');
+    var cursor = object;
+    for (var i = 0; i < parts.length - 1; i++) {
+      if (!cursor[parts[i]] || typeof cursor[parts[i]] !== 'object') cursor[parts[i]] = {};
+      cursor = cursor[parts[i]];
+    }
+    cursor[parts[parts.length - 1]] = value;
+  }
+
+  function field(label, path, unit, extra) {
+    return '<div><label class="mini-label">' + esc(label) + '</label>' +
+      '<div class="unit-input"><input class="input compact" type="number" data-ps="' + path + '" ' +
+      (extra || '') + '>' +
+      (unit ? '<span class="unit">' + esc(unit) + '</span>' : '') + '</div></div>';
+  }
+
+  function paperPresetFor(w, h) {
+    var match = PAPER_PRESETS.filter(function (p) {
+      if (!p.w) return false;
+      return (p.w === w && p.h === h) || (p.w === h && p.h === w);
+    })[0];
+    return match ? match.id : 'custom';
+  }
+
+  function formHtml() {
+    var paperOptions = PAPER_PRESETS.map(function (p) {
+      return '<option value="' + p.id + '">' + esc(p.name) + '</option>';
+    }).join('');
+
+    return '<div class="ps-form">' +
+      '<div class="ps-section">' +
+      '<div class="ps-title">Режим печати</div>' +
+      '<div class="seg-mini">' +
+      '<button type="button" data-ps-mode="thermal">Термо (рулон)</button>' +
+      '<button type="button" data-ps-mode="sheet">Лист A4</button>' +
+      '</div>' +
+      '</div>' +
+
+      '<div class="ps-section ps-sheet-only">' +
+      '<div class="ps-title">Бумага</div>' +
+      '<select class="select" data-ps-paper>' + paperOptions + '</select>' +
+      '<div class="insp-2col" style="margin-top:7px">' +
+      field('Ширина', 'sheet.paperWidthMm', 'мм', 'min="50" max="500" step="0.5"') +
+      field('Высота', 'sheet.paperHeightMm', 'мм', 'min="50" max="500" step="0.5"') +
+      '</div>' +
+      '<div class="seg-mini" style="margin-top:7px">' +
+      '<button type="button" data-ps-orient="portrait">Книжная</button>' +
+      '<button type="button" data-ps-orient="landscape">Альбомная</button>' +
+      '</div>' +
+      '</div>' +
+
+      '<div class="ps-section ps-sheet-only">' +
+      '<div class="ps-title">Поля листа</div>' +
+      '<div class="insp-2col">' +
+      field('Слева', 'sheet.marginLeft', 'мм', 'min="0" step="0.5"') +
+      field('Справа', 'sheet.marginRight', 'мм', 'min="0" step="0.5"') +
+      field('Сверху', 'sheet.marginTop', 'мм', 'min="0" step="0.5"') +
+      field('Снизу', 'sheet.marginBottom', 'мм', 'min="0" step="0.5"') +
+      '</div>' +
+      '<button type="button" class="btn btn-ghost" style="width:100%;margin-top:7px;height:27px;font-size:11.5px" data-ps-action="reset">Сбросить поля (5 мм, зазор 2 мм)</button>' +
+      '</div>' +
+
+      '<div class="ps-section">' +
+      '<div class="ps-title">Этикетка</div>' +
+      '<div class="insp-2col">' +
+      field('Ширина', 'widthMm', 'мм', 'min="10" max="420" step="0.5"') +
+      field('Высота', 'heightMm', 'мм', 'min="10" max="420" step="0.5"') +
+      '</div>' +
+      '</div>' +
+
+      '<div class="ps-section ps-sheet-only">' +
+      '<div class="ps-title">Сетка</div>' +
+      '<div class="insp-2col">' +
+      field('Колонок', 'sheet.cols', '', 'min="0" step="1"') +
+      field('Строк', 'sheet.rows', '', 'min="0" step="1"') +
+      field('Зазор X', 'sheet.gapX', 'мм', 'min="0" step="0.5"') +
+      field('Зазор Y', 'sheet.gapY', 'мм', 'min="0" step="0.5"') +
+      '</div>' +
+      '<div class="hint" style="margin-top:4px">0 = автоматически по размеру листа.</div>' +
+      '<button type="button" class="btn btn-soft" style="width:100%;margin-top:7px;height:28px" data-ps-action="auto">Авто (0 колонок / 0 строк)</button>' +
+      '</div>' +
+
+      '<div class="ps-section">' +
+      '<div class="ps-title">Смещение печати</div>' +
+      '<div class="insp-2col">' +
+      field('X', 'offsets.x', 'мм', 'step="0.1"') +
+      field('Y', 'offsets.y', 'мм', 'step="0.1"') +
+      '</div>' +
+      '<div class="hint" style="margin-top:4px">Корректировка, если принтер сдвигает картинку.</div>' +
+      '</div>' +
+
+      '<div class="ps-section ps-sheet-only">' +
+      '<div class="ps-title">Начало печати</div>' +
+      '<div class="insp-2col">' +
+      field('Пропуск ячеек', 'sheet.skip', '', 'min="0" step="1"') +
+      '</div>' +
+      '<div class="hint" style="margin-top:4px">Для начатого листа: сколько ячеек пропустить.</div>' +
+      '</div>' +
+      '</div>';
+  }
+
+  function previewHtml() {
+    return '<div class="ps-preview-wrap">' +
+      '<div class="ps-preview-title">Предпросмотр</div>' +
+      '<canvas class="ps-canvas" id="ps-canvas"></canvas>' +
+      '<div class="ps-summary" id="ps-summary"></div>' +
+      '<div class="ps-warning" id="ps-warning"></div>' +
+      '<div class="ps-legend">Пунктир — граница полей листа. Голубые ячейки — этикетки.</div>' +
+      '</div>';
+  }
+
+  function refreshInputs() {
+    if (!modal) return;
+    var body = modal.body;
+    body.querySelectorAll('[data-ps]').forEach(function (input) {
+      var value = getPath(draft, input.dataset.ps);
+      if (value == null) value = 0;
+      input.value = value;
+    });
+    body.querySelectorAll('[data-ps-mode]').forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.dataset.psMode === draft.printMode);
+    });
+    var orientation = draft.sheet.paperWidthMm > draft.sheet.paperHeightMm ? 'landscape' : 'portrait';
+    body.querySelectorAll('[data-ps-orient]').forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.dataset.psOrient === orientation);
+    });
+    var paper = body.querySelector('[data-ps-paper]');
+    if (paper) paper.value = paperPresetFor(draft.sheet.paperWidthMm, draft.sheet.paperHeightMm);
+    body.dataset.mode = draft.printMode;
+  }
+
+  function renderPreview() {
+    if (!modal) return;
+    var canvas = refs.canvas;
+    if (!canvas) return;
+    var dpr = window.devicePixelRatio || 1;
+    var cssW = Math.max(280, canvas.clientWidth || 380);
+    var cssH = 430;
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    canvas.style.height = cssH + 'px';
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    var isSheet = draft.printMode === 'sheet';
+    var labelW = U.clamp(U.number(draft.widthMm, 58), 1, 1000);
+    var labelH = U.clamp(U.number(draft.heightMm, 40), 1, 1000);
+    var paperW = isSheet ? U.clamp(U.number(draft.sheet.paperWidthMm, 210), 1, 1000) : labelW;
+    var paperH = isSheet ? U.clamp(U.number(draft.sheet.paperHeightMm, 297), 1, 1000) : labelH;
+    var pad = 14;
+    var scale = Math.min((cssW - pad * 2) / paperW, (cssH - pad * 2) / paperH);
+    var ox = (cssW - paperW * scale) / 2;
+    var oy = (cssH - paperH * scale) / 2;
+
+    function X(mm) { return ox + mm * scale; }
+    function Y(mm) { return oy + mm * scale; }
+
+    ctx.fillStyle = 'rgba(16, 24, 40, 0.13)';
+    ctx.fillRect(ox + 4, oy + 4, paperW * scale, paperH * scale);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox, oy, paperW * scale, paperH * scale);
+    ctx.strokeStyle = '#cbd3de';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(ox + 0.5, oy + 0.5, paperW * scale, paperH * scale);
+
+    var summary = [];
+    var warnings = [];
+
+    if (!isSheet) {
+      ctx.fillStyle = '#e9effd';
+      ctx.fillRect(ox, oy, labelW * scale, labelH * scale);
+      ctx.strokeStyle = '#93aef1';
+      ctx.strokeRect(ox + 0.5, oy + 0.5, labelW * scale, labelH * scale);
+      if (labelW * scale > 60 && labelH * scale > 24) {
+        ctx.fillStyle = '#2f5bb7';
+        ctx.font = '600 12px "Segoe UI", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelW + ' × ' + labelH + ' мм', ox + labelW * scale / 2, oy + labelH * scale / 2);
+      }
+      summary.push('Термо: одна этикетка на страницу');
+      summary.push('Страница = этикетка: <strong>' + labelW + ' × ' + labelH + ' мм</strong>');
+    } else {
+      var margins = {
+        top: Math.max(0, U.number(draft.sheet.marginTop, 0)),
+        right: Math.max(0, U.number(draft.sheet.marginRight, 0)),
+        bottom: Math.max(0, U.number(draft.sheet.marginBottom, 0)),
+        left: Math.max(0, U.number(draft.sheet.marginLeft, 0))
+      };
+      var gapX = Math.max(0, U.number(draft.sheet.gapX, 0));
+      var gapY = Math.max(0, U.number(draft.sheet.gapY, 0));
+      var sheetForGrid = Object.assign({}, draft.sheet, {
+        marginTop: margins.top, marginRight: margins.right,
+        marginBottom: margins.bottom, marginLeft: margins.left,
+        gapX: gapX, gapY: gapY
+      });
+      var grid = SP.layout.grid({ widthMm: labelW, heightMm: labelH }, sheetForGrid);
+
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = '#c3ccd8';
+      ctx.strokeRect(
+        X(margins.left) + 0.5,
+        Y(margins.top) + 0.5,
+        Math.max(0, grid.usableW) * scale,
+        Math.max(0, grid.usableH) * scale
+      );
+      ctx.restore();
+
+      var skip = U.clamp(Math.round(U.number(draft.sheet.skip, 0)), 0, grid.perPage - 1);
+      for (var i = 0; i < grid.perPage; i++) {
+        var pos = grid.positions[i];
+        var cellX = X(pos.x);
+        var cellY = Y(pos.y);
+        var cellW = labelW * scale;
+        var cellH = labelH * scale;
+
+        if (i < skip) {
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = '#cbd3de';
+          ctx.strokeRect(cellX + 0.5, cellY + 0.5, cellW, cellH);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#e9effd';
+          ctx.fillRect(cellX, cellY, cellW, cellH);
+          ctx.strokeStyle = '#93aef1';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(cellX + 0.5, cellY + 0.5, cellW, cellH);
+          if (cellW > 28 && cellH > 16) {
+            ctx.fillStyle = '#2f5bb7';
+            ctx.font = '600 10px "Segoe UI", Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(i - skip + 1), cellX + cellW / 2, cellY + cellH / 2);
+          }
+        }
+      }
+
+      summary.push('Сетка: <strong>' + grid.cols + ' × ' + grid.rows + ' = ' + grid.perPage + ' шт. на лист</strong>');
+      summary.push('Этикетка: ' + labelW + ' × ' + labelH + ' мм');
+      summary.push('Поля: слева ' + margins.left + ' · справа ' + margins.right +
+        ' · сверху ' + margins.top + ' · снизу ' + margins.bottom + ' мм');
+
+      if (labelW > grid.usableW + 0.01 || labelH > grid.usableH + 0.01) {
+        warnings.push('Этикетка не помещается в область листа: доступно ' +
+          grid.usableW + ' × ' + grid.usableH + ' мм.');
+      }
+      if (grid.requestedCols > grid.autoCols) {
+        warnings.push('Запрошено колонок: ' + grid.requestedCols + ', помещается: ' + grid.autoCols + '.');
+      }
+      if (grid.requestedRows > grid.autoRows) {
+        warnings.push('Запрошено строк: ' + grid.requestedRows + ', помещается: ' + grid.autoRows + '.');
+      }
+      if (U.number(draft.sheet.skip, 0) > grid.perPage - 1) {
+        warnings.push('Пропуск ячеек больше, чем ячеек на листе (' + grid.perPage + ').');
+      }
+    }
+
+    refs.summary.innerHTML = summary.join('<br>');
+    refs.warning.textContent = warnings.join(' ');
+    refs.warning.className = 'ps-warning' + (warnings.length ? ' err' : '');
+  }
+
+  function onInput(event) {
+    var input = U.closest(event.target, '[data-ps]');
+    if (!input) return;
+    var path = input.dataset.ps;
+    var value = U.number(input.value, 0);
+
+    if (path === 'widthMm' || path === 'heightMm') value = U.clamp(value, 10, 420);
+    else if (path.indexOf('paper') >= 0) value = U.clamp(value, 50, 500);
+    else if (path === 'sheet.cols' || path === 'sheet.rows' || path === 'sheet.skip') value = Math.max(0, Math.round(value));
+    else if (path.indexOf('margin') >= 0 || path.indexOf('gap') >= 0) value = Math.max(0, value);
+
+    setPath(draft, path, value);
+    renderPreview();
+  }
+
+  function onPaperChange(event) {
+    var select = U.closest(event.target, '[data-ps-paper]');
+    if (!select) return;
+    var preset = PAPER_PRESETS.filter(function (p) { return p.id === select.value; })[0];
+    if (!preset || !preset.w) return;
+    draft.sheet.paperWidthMm = preset.w;
+    draft.sheet.paperHeightMm = preset.h;
+    refreshInputs();
+    renderPreview();
+  }
+
+  function onClick(event) {
+    var modeBtn = U.closest(event.target, '[data-ps-mode]');
+    if (modeBtn) {
+      draft.printMode = modeBtn.dataset.psMode === 'sheet' ? 'sheet' : 'thermal';
+      refreshInputs();
+      renderPreview();
+      return;
+    }
+
+    var orientBtn = U.closest(event.target, '[data-ps-orient]');
+    if (orientBtn) {
+      var wantLandscape = orientBtn.dataset.psOrient === 'landscape';
+      var currentLandscape = draft.sheet.paperWidthMm > draft.sheet.paperHeightMm;
+      if (wantLandscape !== currentLandscape) {
+        var tmp = draft.sheet.paperWidthMm;
+        draft.sheet.paperWidthMm = draft.sheet.paperHeightMm;
+        draft.sheet.paperHeightMm = tmp;
+      }
+      refreshInputs();
+      renderPreview();
+      return;
+    }
+
+    var actionBtn = U.closest(event.target, '[data-ps-action]');
+    if (!actionBtn) return;
+    if (actionBtn.dataset.psAction === 'auto') {
+      draft.sheet.cols = 0;
+      draft.sheet.rows = 0;
+    } else if (actionBtn.dataset.psAction === 'reset') {
+      draft.sheet.marginTop = 5;
+      draft.sheet.marginRight = 5;
+      draft.sheet.marginBottom = 5;
+      draft.sheet.marginLeft = 5;
+      draft.sheet.gapX = 2;
+      draft.sheet.gapY = 2;
+      draft.sheet.cols = 0;
+      draft.sheet.rows = 0;
+      draft.sheet.skip = 0;
+    }
+    refreshInputs();
+    renderPreview();
+  }
+
+  function applySettings() {
+    var t = store.active();
+    if (!t) return;
+    var sheet = {
+      paperWidthMm: U.clamp(U.number(draft.sheet.paperWidthMm, 210), 50, 500),
+      paperHeightMm: U.clamp(U.number(draft.sheet.paperHeightMm, 297), 50, 500),
+      marginTop: Math.max(0, U.number(draft.sheet.marginTop, 0)),
+      marginRight: Math.max(0, U.number(draft.sheet.marginRight, 0)),
+      marginBottom: Math.max(0, U.number(draft.sheet.marginBottom, 0)),
+      marginLeft: Math.max(0, U.number(draft.sheet.marginLeft, 0)),
+      gapX: Math.max(0, U.number(draft.sheet.gapX, 0)),
+      gapY: Math.max(0, U.number(draft.sheet.gapY, 0)),
+      cols: Math.max(0, Math.round(U.number(draft.sheet.cols, 0))),
+      rows: Math.max(0, Math.round(U.number(draft.sheet.rows, 0))),
+      skip: Math.max(0, Math.round(U.number(draft.sheet.skip, 0)))
+    };
+
+    store.mutate(function (template) {
+      template.widthMm = U.clamp(U.number(draft.widthMm, 58), 10, 420);
+      template.heightMm = U.clamp(U.number(draft.heightMm, 40), 10, 420);
+      template.printMode = draft.printMode === 'sheet' ? 'sheet' : 'thermal';
+      template.sheet = sheet;
+      template.offsets = {
+        x: U.number(draft.offsets.x, 0),
+        y: U.number(draft.offsets.y, 0)
+      };
+    });
+
+    ui.toast('Настройки страницы применены', 'ok');
+  }
+
+  function open() {
+    if (modal) return;
+    var template = store.active();
+    if (!template) return;
+
+    draft = U.clone({
+      widthMm: template.widthMm,
+      heightMm: template.heightMm,
+      printMode: template.printMode || 'thermal',
+      sheet: Object.assign(M.defaultSheet(), template.sheet || {}),
+      offsets: template.offsets || { x: 0, y: 0 }
+    });
+
+    var body = document.createElement('div');
+    body.className = 'ps-layout';
+    body.innerHTML = formHtml() + previewHtml();
+
+    modal = ui.modal({
+      title: 'Настройка страницы',
+      width: 'ps-wide',
+      body: body,
+      backdropClose: false,
+      onClose: function () {
+        modal = null;
+        refs = {};
+        if (resizeHandler) window.removeEventListener('resize', resizeHandler);
+      },
+      actions: [
+        {
+          label: 'Сбросить',
+          onClick: function () {
+            draft = U.clone({
+              widthMm: template.widthMm,
+              heightMm: template.heightMm,
+              printMode: template.printMode || 'thermal',
+              sheet: Object.assign(M.defaultSheet(), template.sheet || {}),
+              offsets: template.offsets || { x: 0, y: 0 }
+            });
+            refreshInputs();
+            renderPreview();
+            return false;
+          }
+        },
+        { label: 'Отмена' },
+        {
+          label: 'Применить',
+          kind: 'primary',
+          onClick: function (close) {
+            applySettings();
+            close();
+          }
+        }
+      ]
+    });
+
+    refs.canvas = body.querySelector('#ps-canvas');
+    refs.summary = body.querySelector('#ps-summary');
+    refs.warning = body.querySelector('#ps-warning');
+
+    body.addEventListener('input', onInput);
+    body.addEventListener('change', function (event) {
+      onPaperChange(event);
+      onInput(event);
+    });
+    body.addEventListener('click', onClick);
+
+    resizeHandler = function () { renderPreview(); };
+    window.addEventListener('resize', resizeHandler);
+
+    refreshInputs();
+    renderPreview();
+    setTimeout(renderPreview, 60);
+  }
+
+  function init() {
+    var button = document.getElementById('btn-page-setup');
+    if (button) button.addEventListener('click', open);
+  }
+
+  SP.pageSetup = {
+    init: init,
+    open: open
+  };
+})(window);

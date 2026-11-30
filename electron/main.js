@@ -1082,6 +1082,17 @@ function registerTemplateFileIpc() {  ipcMain.handle('template:open-dialog', asy
     pendingOpenPath = null;
     return value;
   });
+
+  ipcMain.on('files:dropped', (event, paths) => {
+    if (!Array.isArray(paths) || !mainWindow || mainWindow.isDestroyed()) return;
+    const supported = paths.filter(function (value) { return typeof value === 'string'; })
+      .find(function (value) { return /\.(sticker|json|btw)$/i.test(value); });
+    if (supported) {
+      mainWindow.webContents.send('app:open-file', supported);
+    } else {
+      mainWindow.webContents.send('app:open-error', 'Поддерживаются файлы .sticker, .json и .btw');
+    }
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1093,7 +1104,7 @@ async function smokePrint(payload, outDir, baseName) {
   const printWin = await renderPrintJob(payload);
   try {
     const domInfo = await printWin.webContents.executeJavaScript(
-      '(() => { const p = document.querySelectorAll(".print-page"); const f = p[0]; const q = (s) => document.querySelectorAll(s).length; const r = f ? f.getBoundingClientRect() : null; return { pages: p.length, width: f ? f.style.width : "", height: f ? f.style.height : "", texts: q(".sp-el-text"), barcodes: q(".sp-el-barcode svg"), qrs: q(".sp-el-qr svg"), images: q(".sp-el-image img"), rects: q(".sp-el-rect"), ellipses: q(".sp-el-ellipse"), lines: q(".sp-el-line"), renderedWidth: r ? Math.round(r.width) : 0, renderedHeight: r ? Math.round(r.height) : 0 }; })()'
+      '(() => { const p = document.querySelectorAll(".print-page"); const f = p[0]; const q = (s) => document.querySelectorAll(s).length; const r = f ? f.getBoundingClientRect() : null; return { pages: p.length, width: f ? f.style.width : "", height: f ? f.style.height : "", texts: q(".sp-el-text"), barcodes: q(".sp-el-barcode svg"), qrs: q(".sp-el-qr svg"), images: q(".sp-el-image img"), rects: q(".sp-el-rect"), ellipses: q(".sp-el-ellipse"), lines: q(".sp-el-line"), richBold: q(".sp-el-text b, .sp-el-text strong"), richColor: q(".sp-el-text span[style*=color]"), renderedWidth: r ? Math.round(r.width) : 0, renderedHeight: r ? Math.round(r.height) : 0 }; })()'
     );
     const size = pageSizeInchesOf(payload);
     const pdf = await printWin.webContents.printToPDF({
@@ -1117,7 +1128,9 @@ async function smokePrint(payload, outDir, baseName) {
         images: domInfo.images,
         rects: domInfo.rects,
         ellipses: domInfo.ellipses,
-        lines: domInfo.lines
+        lines: domInfo.lines,
+        richBold: domInfo.richBold,
+        richColor: domInfo.richColor
       },
       pdfBytes: pdf.length,
       pdfPages: pdfPages
@@ -1301,18 +1314,25 @@ async function runBarcodeDragSmoke(win, outDir) {
   const from = start.center;
   const to = { x: from.x + 60, y: from.y + 30 };
   win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(from.x), y: Math.round(from.y) });
-  await delay(40);
+  await delay(120);
   win.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(from.x), y: Math.round(from.y), button: 'left', clickCount: 1 });
-  await delay(40);
-  win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(from.x + 30), y: Math.round(from.y + 15) });
+  await delay(200);
+  for (let i = 1; i <= 3; i++) {
+    win.webContents.sendInputEvent({
+      type: 'mouseMove',
+      x: Math.round(from.x + i * 10),
+      y: Math.round(from.y + i * 5)
+    });
+    await delay(70);
+  }
   await delay(150);
   const mid = await win.webContents.executeJavaScript(readRects);
   const midShot = await win.webContents.capturePage();
   fs.writeFileSync(path.join(outDir, 'barcode-mid.png'), midShot.toPNG());
   win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(to.x), y: Math.round(to.y) });
-  await delay(80);
+  await delay(100);
   win.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(to.x), y: Math.round(to.y), button: 'left', clickCount: 1 });
-  await delay(200);
+  await delay(220);
   const end = await win.webContents.executeJavaScript(readRects);
   const endShot = await win.webContents.capturePage();
   fs.writeFileSync(path.join(outDir, 'barcode-after.png'), endShot.toPNG());
@@ -1413,6 +1433,146 @@ async function runUpdateSmoke(outDir) {
       notes: checked.notes
     },
     download: { ok: download.ok, size: download.size || 0, hashOk: hashOk }
+  };
+}
+
+async function runRichTextSmoke(win, outDir) {
+  const setup = await win.webContents.executeJavaScript(`(() => {
+    try {
+      SP.store.setTab('design');
+      const t = SP.store.active();
+      const el = t.elements.find((e) => e.type === 'text');
+      if (!el) return { ok: false, error: 'no text element' };
+      SP.store.selectElement(el.id);
+      SP.inspector.render();
+      SP.designer.render();
+      const editor = document.querySelector('[data-rich-editor]');
+      if (!editor) return { ok: false, error: 'no rich editor' };
+      editor.innerHTML = 'Обычный жирный текст';
+      editor.focus();
+      const node = editor.firstChild;
+      const range = document.createRange();
+      range.setStart(node, 8);
+      range.setEnd(node, 14);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+      document.querySelector('[data-rich-cmd="bold"]').click();
+      return { ok: true, id: el.id, html: SP.store.selectedElement().html };
+    } catch (err) {
+      return { ok: false, error: err && (err.stack || err.message) };
+    }
+  })()`);
+
+  await delay(200);
+
+  const afterColor = await win.webContents.executeJavaScript(`(() => {
+    try {
+      const editor = document.querySelector('[data-rich-editor]');
+      if (!editor) return { ok: false, error: 'no editor' };
+      editor.focus();
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+      const color = document.querySelector('[data-rich-color]');
+      color.value = '#c0392b';
+      color.dispatchEvent(new Event('input', { bubbles: true }));
+      const element = SP.store.selectedElement();
+      return { ok: true, html: element.html, editorHtml: editor.innerHTML };
+    } catch (err) {
+      return { ok: false, error: err && (err.stack || err.message) };
+    }
+  })()`);
+
+  await delay(200);
+  const shot = await win.webContents.capturePage();
+  fs.writeFileSync(path.join(outDir, 'app-rich.png'), shot.toPNG());
+
+  await win.webContents.executeJavaScript(`(() => {
+    for (let i = 0; i < 4; i++) {
+      const el = SP.store.selectedElement();
+      if (!el || !el.html) break;
+      SP.store.undo();
+    }
+    SP.inspector.render();
+    SP.designer.render();
+    return true;
+  })()`);
+
+  const html = (afterColor && afterColor.html) || (setup && setup.html) || '';
+  const bold = /<b/i.test(html) || /font-weight/i.test(html);
+  const color = /color\s*:/i.test(html);
+  return {
+    ok: !!(setup && setup.ok && afterColor && afterColor.ok && bold && color),
+    bold: bold,
+    color: color,
+    html: html.slice(0, 300)
+  };
+}
+
+async function runPageSetupSmoke(win) {
+  const opened = await win.webContents.executeJavaScript(`(() => {
+    try {
+      const t = SP.store.templates().find((x) => x.printMode === 'sheet');
+      if (t) SP.store.setActive(t.id);
+      SP.pageSetup.open();
+      return true;
+    } catch (err) { return false; }
+  })()`);
+  if (!opened) return { ok: false, error: 'open failed' };
+  await delay(350);
+
+  const applied = await win.webContents.executeJavaScript(`(() => {
+    try {
+      const set = (path, value) => {
+        const input = document.querySelector('[data-ps="' + path + '"]');
+        if (!input) return false;
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      };
+      const fieldsOk = set('sheet.cols', '2') && set('sheet.rows', '3') &&
+        set('sheet.marginLeft', '10') && set('sheet.marginRight', '10') &&
+        set('sheet.marginTop', '10') && set('sheet.marginBottom', '10');
+      if (!fieldsOk) return { ok: false, error: 'fields missing' };
+      const apply = Array.prototype.find.call(
+        document.querySelectorAll('.modal-foot .btn'),
+        (btn) => btn.textContent.indexOf('Применить') >= 0
+      );
+      if (!apply) return { ok: false, error: 'apply button missing' };
+      apply.click();
+      return { ok: true };
+    } catch (err) { return { ok: false, error: err && (err.stack || err.message) }; }
+  })()`);
+  await delay(250);
+
+  const state = await win.webContents.executeJavaScript(`(() => {
+    const t = SP.store.active();
+    if (!t) return null;
+    const grid = SP.layout.grid(t, t.sheet);
+    return {
+      cols: t.sheet.cols, rows: t.sheet.rows,
+      marginLeft: t.sheet.marginLeft, marginRight: t.sheet.marginRight,
+      marginTop: t.sheet.marginTop, marginBottom: t.sheet.marginBottom,
+      perPage: grid.perPage,
+      positions: grid.positions.length
+    };
+  })()`);
+
+  await win.webContents.executeJavaScript('SP.store.undo(); SP.inspector.render(); SP.designer.render();');
+  await delay(120);
+
+  return {
+    ok: !!(applied.ok && state && state.cols === 2 && state.rows === 3 &&
+      state.marginLeft === 10 && state.marginRight === 10 &&
+      state.marginTop === 10 && state.marginBottom === 10 &&
+      state.perPage === 6 && state.positions === 6),
+    applied,
+    state
   };
 }
 
@@ -1542,6 +1702,31 @@ async function runSmoke(win) {
     errors.push('updates-modal: ' + err.message);
   }
 
+  try {
+    await win.webContents.executeJavaScript('(() => { const t = SP.store.templates().find((x) => x.printMode === "sheet"); if (t) SP.store.setActive(t.id); SP.pageSetup.open(); return true; })()');
+    await delay(600);
+    const setupShot = await win.webContents.capturePage();
+    fs.writeFileSync(path.join(outDir, 'app-page-setup.png'), setupShot.toPNG());
+    await win.webContents.executeJavaScript('(() => { const b = document.querySelector(".modal-close"); if (b) b.click(); return true; })()');
+    await delay(250);
+  } catch (err) {
+    errors.push('page-setup-modal: ' + err.message);
+  }
+
+  let pageSetup = { ok: false };
+  try {
+    pageSetup = await runPageSetupSmoke(win);
+  } catch (err) {
+    errors.push('page-setup: ' + err.message);
+  }
+
+  let richFormat = { ok: false };
+  try {
+    richFormat = await runRichTextSmoke(win, outDir);
+  } catch (err) {
+    errors.push('rich-text: ' + err.message);
+  }
+
   const summary = {
     renderer: report,
     thermal,
@@ -1549,6 +1734,8 @@ async function runSmoke(win) {
     allElements,
     fileFormats,
     updates,
+    richFormat,
+    pageSetup,
     mouse,
     barcodeDrag,
     consoleErrors: errors
@@ -1563,10 +1750,14 @@ async function runSmoke(win) {
     allElements.counts.qrs >= 1 &&
     allElements.counts.images >= 1 &&
     allElements.counts.barcodes >= 1 &&
+    allElements.counts.richBold >= 1 &&
+    allElements.counts.richColor >= 1 &&
     mouse.ok &&
     barcodeDrag.ok &&
     fileFormats.ok &&
     updates.ok &&
+    richFormat.ok &&
+    pageSetup.ok &&
     errors.length === 0;
   app.exit(passed ? 0 : 1);
 }

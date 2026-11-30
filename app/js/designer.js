@@ -219,11 +219,11 @@
     overlay.appendChild(box);
   }
 
-  function pointerMm(event) {
-    var rect = stage.getBoundingClientRect();
+  function pointerMm(event, rect) {
+    var r = rect || stage.getBoundingClientRect();
     return {
-      x: (event.clientX - rect.left) / pxPerMm,
-      y: (event.clientY - rect.top) / pxPerMm
+      x: (event.clientX - r.left) / pxPerMm,
+      y: (event.clientY - r.top) / pxPerMm
     };
   }
 
@@ -235,11 +235,16 @@
 
   function startDrag(event, mode, handle, el) {
     if (event.button !== 0) return;
+    var rect = stage.getBoundingClientRect();
     drag = {
       mode: mode,
       handle: handle,
       pointerId: event.pointerId,
-      start: pointerMm(event),
+      rect: {
+        left: rect.left,
+        top: rect.top
+      },
+      start: pointerMm(event, rect),
       startEl: { x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation },
       el: el,
       moved: false,
@@ -260,7 +265,7 @@
   function onPointerMove(event) {
     if (!drag) return;
     var el = drag.el;
-    var p = pointerMm(event);
+    var p = pointerMm(event, drag.rect);
     var dx = p.x - drag.start.x;
     var dy = p.y - drag.start.y;
 

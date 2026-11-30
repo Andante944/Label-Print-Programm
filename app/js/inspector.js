@@ -11,6 +11,8 @@
   var panel = null;
   var muted = false;
   var pendingFocus = null;
+  var richRange = null;
+  var richEditor = null;
 
   function esc(value) { return U.escapeHtml(value); }
 
@@ -142,9 +144,11 @@
         numBox('Зазор X', 'sheet', 'gapX', sheet.gapX, 0.5, 'мм', 'min="0"') +
         numBox('Зазор Y', 'sheet', 'gapY', sheet.gapY, 0.5, 'мм', 'min="0"') +
         numBox('Колонок', 'sheet', 'cols', sheet.cols, 1, '', 'min="0"') +
+        numBox('Строк', 'sheet', 'rows', sheet.rows, 1, '', 'min="0"') +
         numBox('Пропуск', 'sheet', 'skip', sheet.skip, 1, '', 'min="0"') +
         '</div>' +
-        '<div class="hint">Расчёт: <strong>' + esc(gridInfo) + '</strong>. «Колонок» = 0 — автоматически. «Пропуск» — сколько ячеек пропустить на первом листе.</div>'
+        '<div class="hint">Расчёт: <strong>' + esc(gridInfo) + '</strong>. «Колонок» и «Строк» = 0 — автоматически. «Пропуск» — сколько ячеек пропустить на первом листе.</div>' +
+        '<button type="button" class="btn btn-primary" style="width:100%;margin-top:8px" data-action="page-setup">Настройка страницы…</button>'
       );
     }
 
@@ -254,12 +258,24 @@
     t.fields.forEach(function (f) { known[f.key] = true; });
     M.BUILTIN_KEYS.forEach(function (key) { known[key] = true; });
     var unknown = [];
-    (String(el.text || '').match(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g) || []).forEach(function (match) {
+    var plainForCheck = el.html && el.html.trim() ? U.htmlToText(el.html) : String(el.text || '');
+    (plainForCheck.match(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g) || []).forEach(function (match) {
       var key = match.replace(/[{}]/g, '').trim();
       if (!known[key] && unknown.indexOf(key) < 0) unknown.push(key);
     });
+    var initialHtml = el.html && el.html.trim() ? el.html : esc(el.text || '');
     return section('Текст',
-      '<div class="insp-row stack"><label>Содержимое</label><textarea class="textarea js-primary" rows="3" data-scope="element" data-prop="text" spellcheck="false">' + esc(el.text) + '</textarea></div>' +
+      '<div class="insp-row stack"><label>Содержимое</label>' +
+      '<div class="rich-toolbar">' +
+      '<button type="button" class="rich-btn" data-rich-cmd="bold" title="Жирный (выделенный фрагмент)"><b>B</b></button>' +
+      '<button type="button" class="rich-btn" data-rich-cmd="italic" title="Курсив"><i>I</i></button>' +
+      '<button type="button" class="rich-btn" data-rich-cmd="underline" title="Подчёркнутый"><u>U</u></button>' +
+      '<label class="rich-color" title="Цвет выделенного текста"><input type="color" data-rich-color value="' + esc(el.color || '#111111') + '"><span>A</span></label>' +
+      '<button type="button" class="rich-clear" data-rich-cmd="removeFormat" title="Убрать форматирование с выделения">Tx</button>' +
+      '</div>' +
+      '<div class="rich-editor js-primary" contenteditable="true" data-rich-editor="1" spellcheck="false">' + initialHtml + '</div>' +
+      '<div class="hint" style="margin-top:4px">Выделите слова мышью и нажмите B / I / U или выберите цвет — изменится только выделение.</div>' +
+      '</div>' +
       (unknown.length
         ? '<div class="hint" style="color:#b23a2c">Неизвестные поля: ' + esc(unknown.map(function (k) { return '{{' + k + '}}'; }).join(', ')) + ' — они напечатаются пустыми.</div>'
         : '') +
@@ -268,11 +284,11 @@
       '<div class="insp-head" style="margin:8px 0 6px"><h3>Шрифт</h3></div>' +
       '<div class="insp-row"><label>Гарнитура</label><select class="select" data-scope="element" data-prop="fontFamily">' + options(fonts, el.fontFamily) + '</select></div>' +
       '<div class="insp-row"><label>Размер</label><div class="unit-input"><input class="input" type="number" min="3" max="300" step="0.5" value="' + esc(el.fontSizePt) + '" data-scope="element" data-prop="fontSizePt" data-type="number"><span class="unit">pt</span></div></div>' +
-      '<div class="insp-row"><label>Начертание</label><div class="seg-mini">' +
-      '<button type="button" data-action="toggle-text" data-prop="bold" class="' + (el.bold ? 'is-active' : '') + '" style="font-weight:700">B</button>' +
-      '<button type="button" data-action="toggle-text" data-prop="italic" class="' + (el.italic ? 'is-active' : '') + '" style="font-style:italic">I</button>' +
-      '<button type="button" data-action="toggle-text" data-prop="underline" class="' + (el.underline ? 'is-active' : '') + '" style="text-decoration:underline">U</button>' +
-      '<button type="button" data-action="toggle-text" data-prop="uppercase" class="' + (el.uppercase ? 'is-active' : '') + '">AA</button>' +
+      '<div class="insp-row"><label>Весь блок</label><div class="seg-mini">' +
+      '<button type="button" data-action="toggle-text" data-prop="bold" class="' + (el.bold ? 'is-active' : '') + '" style="font-weight:700" title="Сделать весь текст жирным">B</button>' +
+      '<button type="button" data-action="toggle-text" data-prop="italic" class="' + (el.italic ? 'is-active' : '') + '" style="font-style:italic" title="Сделать весь текст курсивом">I</button>' +
+      '<button type="button" data-action="toggle-text" data-prop="underline" class="' + (el.underline ? 'is-active' : '') + '" style="text-decoration:underline" title="Подчеркнуть весь текст">U</button>' +
+      '<button type="button" data-action="toggle-text" data-prop="uppercase" class="' + (el.uppercase ? 'is-active' : '') + '" title="Весь текст заглавными">AA</button>' +
       '</div></div>' +
       '<div class="insp-row"><label>По ширине</label><div class="seg-mini">' +
       '<button type="button" data-action="set-align" data-value="left" class="' + (el.align === 'left' ? 'is-active' : '') + '" title="Прижать текст к левому краю рамки">Слева</button>' +
@@ -284,7 +300,7 @@
       '<button type="button" data-action="set-valign" data-value="middle" class="' + (el.valign === 'middle' ? 'is-active' : '') + '">Центр</button>' +
       '<button type="button" data-action="set-valign" data-value="bottom" class="' + (el.valign === 'bottom' ? 'is-active' : '') + '">Низ</button>' +
       '</div></div>' +
-      colorRow('Цвет', 'element', 'color', el.color) +
+      colorRow('Цвет блока', 'element', 'color', el.color) +
       '<div class="insp-2col" style="margin-bottom:7px">' +
       numBox('Межстроч.', 'element', 'lineHeight', el.lineHeight, 0.05, '') +
       numBox('Трекинг', 'element', 'letterSpacingPt', el.letterSpacingPt, 0.1, 'pt') +
@@ -478,13 +494,16 @@
       case 'insert-qr-field': {
         var placeholder = '{{' + actionEl.dataset.key + '}}';
         if (el && el.type === 'text' && (action === 'insert-field' || action === 'insert-element-field')) {
-          var text = String(el.text || '');
-          var next = text + (text && !/\s$/.test(text) ? ' ' : '') + placeholder;
-          muted = true;
-          store.updateElement(el.id, { text: next });
-          muted = false;
-          render();
-          focusFirst('.js-primary');
+          if (!insertRichPlaceholder(placeholder)) {
+            var html = el.html && el.html.trim() ? el.html : esc(el.text || '');
+            var plain = U.htmlToText(html);
+            var next = html + (plain && !/\s$/.test(plain) ? ' ' : '') + placeholder;
+            muted = true;
+            store.updateElement(el.id, { html: next, text: U.htmlToText(next) });
+            muted = false;
+            render();
+            focusFirst('.js-primary');
+          }
         } else if (el && (el.type === 'barcode' || el.type === 'qr') && (action === 'insert-barcode-field' || action === 'insert-qr-field')) {
           muted = true;
           store.updateElement(el.id, { value: placeholder });
@@ -570,6 +589,9 @@
       case 'go-print':
         store.setTab('print');
         break;
+      case 'page-setup':
+        if (SP.pageSetup) SP.pageSetup.open();
+        break;
       case 'pick-image':
         pickImage(el);
         break;
@@ -640,11 +662,109 @@
   function focusFirst(selector) {
     requestAnimationFrame(function () {
       var node = panel.querySelector(selector);
-      if (node && node.focus) {
-        node.focus();
-        if (node.select && node.tagName === 'INPUT') node.select();
+      if (!node) return;
+      if (node.focus) node.focus();
+      if (node.isContentEditable) {
+        try {
+          var range = document.createRange();
+          range.selectNodeContents(node);
+          range.collapse(false);
+          var selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          richRange = range.cloneRange();
+          richEditor = node;
+        } catch (err) { /* ignore */ }
+      } else if (node.select && node.tagName === 'INPUT') {
+        node.select();
       }
     });
+  }
+
+  function rememberRichSelection() {
+    var selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return;
+    var node = selection.anchorNode;
+    if (!node) return;
+    var host = node.nodeType === 1 ? node : node.parentNode;
+    var editor = host && host.closest ? host.closest('[data-rich-editor]') : null;
+    if (editor && panel.contains(editor)) {
+      richEditor = editor;
+      richRange = selection.getRangeAt(0).cloneRange();
+    }
+  }
+
+  function restoreRichSelection(editor) {
+    try {
+      editor.focus();
+      var selection = window.getSelection();
+      if (richRange && editor.contains(richRange.commonAncestorContainer)) {
+        selection.removeAllRanges();
+        selection.addRange(richRange);
+        return;
+      }
+      var range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      richRange = range.cloneRange();
+    } catch (err) { /* ignore */ }
+  }
+
+  function saveRichHtml(editor) {
+    if (!editor) return;
+    var el = store.selectedElement();
+    if (!el || el.type !== 'text') return;
+    var html = U.sanitizeRichHtml(editor.innerHTML);
+    var text = U.htmlToText(html);
+    if (html === (el.html || '') && text === (el.text || '')) return;
+    muted = true;
+    try {
+      store.updateElement(el.id, { html: html, text: text }, { coalesce: 'rich:' + el.id });
+    } finally {
+      muted = false;
+    }
+  }
+
+  function applyRichCommand(command) {
+    var editor = panel.querySelector('[data-rich-editor]');
+    if (!editor) return;
+    rememberRichSelection();
+    restoreRichSelection(editor);
+    try {
+      document.execCommand('styleWithCSS', false, true);
+      document.execCommand(command);
+    } catch (err) { /* ignore */ }
+    saveRichHtml(editor);
+    rememberRichSelection();
+  }
+
+  function applyRichColor(color) {
+    var editor = panel.querySelector('[data-rich-editor]');
+    if (!editor) return;
+    restoreRichSelection(editor);
+    try {
+      document.execCommand('styleWithCSS', false, true);
+      document.execCommand('foreColor', false, color);
+    } catch (err) { /* ignore */ }
+    saveRichHtml(editor);
+    rememberRichSelection();
+  }
+
+  function insertRichPlaceholder(placeholder) {
+    var editor = panel.querySelector('[data-rich-editor]');
+    if (!editor) return false;
+    rememberRichSelection();
+    restoreRichSelection(editor);
+    try {
+      document.execCommand('insertText', false, placeholder);
+    } catch (err) {
+      editor.textContent = (editor.textContent || '') + placeholder;
+    }
+    saveRichHtml(editor);
+    rememberRichSelection();
+    return true;
   }
 
   function render() {
@@ -654,7 +774,6 @@
     var el = store.selectedElement();
     var scroll = panel.scrollTop;
     if (el) {
-      el._fields = t.fields;
       panel.innerHTML = elementPanel(t, el);
     } else {
       panel.innerHTML = templatePanel(t);
@@ -668,11 +787,41 @@
 
     panel.addEventListener('input', function (event) {
       var input = event.target;
+      if (input.matches && input.matches('[data-rich-editor]')) {
+        saveRichHtml(input);
+        return;
+      }
+      if (input.matches && input.matches('[data-rich-color]')) {
+        applyRichColor(input.value);
+        return;
+      }
       if (!input.dataset || !input.dataset.scope) return;
       if (input.tagName === 'SELECT' || input.type === 'checkbox') return;
       if (input.dataset.type === 'color-text') return;
       applyInput(input);
     });
+
+    panel.addEventListener('mousedown', function (event) {
+      if (U.closest(event.target, '[data-rich-cmd]')) {
+        event.preventDefault();
+        return;
+      }
+      if (U.closest(event.target, '.rich-color')) rememberRichSelection();
+    });
+
+    panel.addEventListener('paste', function (event) {
+      var editor = U.closest(event.target, '[data-rich-editor]');
+      if (!editor) return;
+      event.preventDefault();
+      var text = (event.clipboardData || window.clipboardData).getData('text/plain');
+      try {
+        document.execCommand('insertText', false, text);
+      } catch (err) { /* ignore */ }
+      saveRichHtml(editor);
+      rememberRichSelection();
+    });
+
+    document.addEventListener('selectionchange', rememberRichSelection);
 
     panel.addEventListener('change', function (event) {
       var input = event.target;
@@ -708,6 +857,12 @@
     });
 
     panel.addEventListener('click', function (event) {
+      var richBtn = U.closest(event.target, '[data-rich-cmd]');
+      if (richBtn) {
+        event.preventDefault();
+        applyRichCommand(richBtn.dataset.richCmd);
+        return;
+      }
       var actionEl = U.closest(event.target, '[data-action]');
       if (!actionEl) return;
       var action = actionEl.dataset.action;

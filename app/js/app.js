@@ -193,6 +193,7 @@
     SP.inspector.init();
     SP.dataUI.init();
     SP.print.init();
+    SP.pageSetup.init();
     SP.updates.init();
     initTabs();
     initTopActions();
@@ -284,6 +285,35 @@
         eanOk = false;
       }
 
+      var gridTest = SP.layout.grid({ widthMm: 70, heightMm: 37 }, {
+        paperWidthMm: 210, paperHeightMm: 297,
+        marginTop: 10, marginRight: 10, marginBottom: 10, marginLeft: 10,
+        gapX: 2, gapY: 2, cols: 2, rows: 3, skip: 0
+      });
+      var sheetRowsOk = gridTest.cols === 2 && gridTest.rows === 3 &&
+        gridTest.perPage === 6 && gridTest.positions.length === 6 &&
+        gridTest.positions[0].x === 10 && gridTest.positions[1].x === 82 &&
+        gridTest.positions[2].y === 49;
+
+      var dirtyHtml = '<b onclick="alert(1)">bold</b><script>alert(1)</script><img src=x onerror="alert(1)"><span style="color:#c0392b;background-image:url(x)">red</span>';
+      var cleanHtml = U.sanitizeRichHtml(dirtyHtml);
+      var resolvedHtml = M.resolveHtml('<b>{{name}}</b>', { name: '<x>' });
+      var richOk = cleanHtml.indexOf('<b') >= 0 && cleanHtml.indexOf('onclick') < 0 &&
+        cleanHtml.indexOf('<script') < 0 && cleanHtml.indexOf('onerror') < 0 &&
+        cleanHtml.indexOf('url(') < 0 && resolvedHtml.indexOf('&lt;x&gt;') >= 0;
+
+      var dropOverlayOk = false;
+      try {
+        var transfer = new DataTransfer();
+        transfer.items.add(new File(['test'], 'test.btw', { type: 'application/octet-stream' }));
+        document.body.dispatchEvent(new DragEvent('dragenter', { dataTransfer: transfer, bubbles: true, cancelable: true }));
+        dropOverlayOk = document.body.classList.contains('is-file-drag');
+        document.body.dispatchEvent(new DragEvent('dragleave', { dataTransfer: transfer, bubbles: true, cancelable: true }));
+        document.body.classList.remove('is-file-drag');
+      } catch (dropErr) {
+        dropOverlayOk = false;
+      }
+
       var shortcutBase = store.active().elements.length;
       store.addElement('text');
       var shortcutAdded = store.active().elements.length === shortcutBase + 1;
@@ -304,7 +334,7 @@
 
       t = store.active();
       return {
-        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk,
+        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk && sheetRowsOk && richOk && dropOverlayOk,
         templates: store.templates().length,
         active: t.name,
         elements: t.elements.length,
@@ -321,6 +351,9 @@
         counterPadOk: counterPadOk,
         eanOk: eanOk,
         shortcutsOk: shortcutsOk,
+        sheetRowsOk: sheetRowsOk,
+        richOk: richOk,
+        dropOverlayOk: dropOverlayOk,
         labels: labels.length,
         pages: pages.length,
         sheetPages: sheetPages.length,
@@ -410,7 +443,12 @@
     ctx.font = 'bold 26px Arial';
     ctx.fillText('SP', 10, 42);
 
-    t.elements.push(M.factory('text', { x: 4, y: 4, w: 92, h: 14, text: 'Проверка всех элементов', fontSizePt: 15, bold: true }));
+    t.elements.push(M.factory('text', {
+      x: 4, y: 4, w: 92, h: 14,
+      text: 'Проверка всех элементов',
+      html: 'Проверка <b>всех</b> <span style="color:#c0392b">элементов</span>',
+      fontSizePt: 15, bold: true
+    }));
     t.elements.push(M.factory('text', { x: 4, y: 20, w: 92, h: 10, text: '{{name}}', fontSizePt: 10 }));
     t.elements.push(M.factory('barcode', { x: 4, y: 32, w: 92, h: 16, value: '{{sku}}', textSizePt: 7 }));
     t.elements.push(M.factory('qr', { x: 4, y: 52, w: 30, h: 30, value: 'https://etichete.eu/{{sku}}' }));

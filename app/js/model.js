@@ -276,6 +276,7 @@
       gapX: 2,
       gapY: 2,
       cols: 0,
+      rows: 0,
       skip: 0
     };
   }
@@ -333,6 +334,7 @@
       out.sheet[key] = Math.max(0, U.number(out.sheet[key], 0));
     });
     out.sheet.cols = Math.max(0, Math.round(U.number(out.sheet.cols, 0)));
+    out.sheet.rows = Math.max(0, Math.round(U.number(out.sheet.rows, 0)));
     out.sheet.skip = Math.max(0, Math.round(U.number(out.sheet.skip, 0)));
     out.offsets.x = U.number(out.offsets.x, 0);
     out.offsets.y = U.number(out.offsets.y, 0);
@@ -378,6 +380,8 @@
     el.hidden = !!(raw && raw.hidden);
 
     if (type === 'text') {
+      el.html = U.sanitizeRichHtml(raw.html || '');
+      el.text = String(raw.text == null ? el.text : raw.text);
       el.fontSizePt = U.clamp(U.number(raw.fontSizePt, 10), 3, 300);
       el.lineHeight = U.clamp(U.number(raw.lineHeight, 1.12), 0.7, 3);
       el.letterSpacingPt = U.number(raw.letterSpacingPt, 0);
@@ -477,9 +481,16 @@
     });
   }
 
+  function resolveHtml(html, values) {
+    return String(html == null ? '' : html).replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, function (match, key) {
+      return U.escapeHtml(values && values[key] != null ? values[key] : '');
+    });
+  }
+
   function elementLabel(el) {
     if (el.type === 'text') {
-      var text = String(el.text || '').replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, function (m, key) {
+      var source = el.html && el.html.trim() ? U.htmlToText(el.html) : String(el.text || '');
+      var text = source.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, function (m, key) {
         return '{' + key + '}';
       });
       return text.length > 28 ? text.slice(0, 28) + '…' : (text || 'Текст');
@@ -520,6 +531,7 @@
     formatField: formatField,
     formatCounter: formatCounter,
     resolve: resolve,
+    resolveHtml: resolveHtml,
     elementLabel: elementLabel,
     newField: newField,
     starterElements: starterElements

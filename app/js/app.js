@@ -136,6 +136,12 @@
 
       if (store.state.tab !== 'design') return;
 
+      if (mod && isLetter(event, 'x')) {
+        event.preventDefault();
+        SP.designer.rotateView();
+        return;
+      }
+
       if (mod && isLetter(event, 'd')) {
         event.preventDefault();
         store.duplicateSelected();
@@ -314,6 +320,25 @@
         dropOverlayOk = false;
       }
 
+      var rotBefore = store.state.view.rotation || 0;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ч', code: 'KeyX', ctrlKey: true, bubbles: true, cancelable: true }));
+      var rotateOk = ((store.state.view.rotation - rotBefore + 360) % 360) === 90;
+      store.setView({ rotation: rotBefore });
+
+      var serialTemplate = M.createTemplate({ widthMm: 58, heightMm: 40, starter: false });
+      serialTemplate.elements.push(M.factory('barcode', {
+        x: 1, y: 1, w: 40, h: 10, value: '{{serial}}',
+        serial: { enabled: true, from: 20, to: 10, step: -1, copies: 10, pad: 0 }
+      }));
+      var serialRows = [{ id: 'r', values: {}, copies: 1 }];
+      var serialLabels = M.buildLabels(serialTemplate, serialRows, { globalCopies: 1 });
+      var serialTwice = M.buildLabels(serialTemplate, serialRows, { globalCopies: 2 });
+      var serialOk = serialLabels.length === 110 && serialLabels[0].serial === '20' &&
+        serialLabels[10].serial === '19' && serialLabels[100].serial === '10' &&
+        serialTwice.length === 220 && serialTwice[110].serial === '20';
+      var gapPages = SP.layout.thermalPages({ widthMm: 58, heightMm: 40 }, [{ serial: '1' }], { x: 0, y: 0 }, 3);
+      var gapOk = gapPages.length === 1 && Math.abs(gapPages[0].heightMm - 43) < 0.001;
+
       var shortcutBase = store.active().elements.length;
       store.addElement('text');
       var shortcutAdded = store.active().elements.length === shortcutBase + 1;
@@ -334,7 +359,7 @@
 
       t = store.active();
       return {
-        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk && sheetRowsOk && richOk && dropOverlayOk,
+        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk && sheetRowsOk && richOk && dropOverlayOk && rotateOk && serialOk && gapOk,
         templates: store.templates().length,
         active: t.name,
         elements: t.elements.length,
@@ -354,6 +379,9 @@
         sheetRowsOk: sheetRowsOk,
         richOk: richOk,
         dropOverlayOk: dropOverlayOk,
+        rotateOk: rotateOk,
+        serialOk: serialOk,
+        gapOk: gapOk,
         labels: labels.length,
         pages: pages.length,
         sheetPages: sheetPages.length,

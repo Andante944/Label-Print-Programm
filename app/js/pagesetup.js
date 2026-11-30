@@ -80,6 +80,18 @@
       '</div>' +
       '</div>' +
 
+      '<div class="ps-section ps-thermal-only">' +
+      '<div class="ps-title">Термопечать</div>' +
+      '<select class="select" data-ps="printMethod" data-ps-text="1">' +
+      '<option value="direct">Термопечать (прямая)</option>' +
+      '<option value="transfer">Термотрансфер</option>' +
+      '</select>' +
+      '<div class="insp-2col" style="margin-top:7px">' +
+      field('Зазор', 'labelGapMm', 'мм', 'min="0" max="20" step="0.5"') +
+      '</div>' +
+      '<div class="hint" style="margin-top:4px">Метод печати и зазор также должны совпадать с настройками драйвера принтера.</div>' +
+      '</div>' +
+
       '<div class="ps-section ps-sheet-only">' +
       '<div class="ps-title">Поля листа</div>' +
       '<div class="insp-2col">' +
@@ -109,6 +121,11 @@
       '</div>' +
       '<div class="hint" style="margin-top:4px">0 = автоматически по размеру листа.</div>' +
       '<button type="button" class="btn btn-soft" style="width:100%;margin-top:7px;height:28px" data-ps-action="auto">Авто (0 колонок / 0 строк)</button>' +
+      '<div class="seg-mini" style="margin-top:6px">' +
+      '<button type="button" data-ps-action="rows" data-rows="2">2 ряда</button>' +
+      '<button type="button" data-ps-action="rows" data-rows="3">3 ряда</button>' +
+      '<button type="button" data-ps-action="rows" data-rows="0">Авто</button>' +
+      '</div>' +
       '</div>' +
 
       '<div class="ps-section">' +
@@ -157,6 +174,8 @@
     });
     var paper = body.querySelector('[data-ps-paper]');
     if (paper) paper.value = paperPresetFor(draft.sheet.paperWidthMm, draft.sheet.paperHeightMm);
+    var method = body.querySelector('[data-ps="printMethod"]');
+    if (method) method.value = draft.printMethod || 'direct';
     body.dataset.mode = draft.printMode;
   }
 
@@ -298,11 +317,17 @@
     var input = U.closest(event.target, '[data-ps]');
     if (!input) return;
     var path = input.dataset.ps;
+    if (input.dataset.psText) {
+      setPath(draft, path, input.value);
+      renderPreview();
+      return;
+    }
     var value = U.number(input.value, 0);
 
     if (path === 'widthMm' || path === 'heightMm') value = U.clamp(value, 10, 420);
     else if (path.indexOf('paper') >= 0) value = U.clamp(value, 50, 500);
     else if (path === 'sheet.cols' || path === 'sheet.rows' || path === 'sheet.skip') value = Math.max(0, Math.round(value));
+    else if (path === 'labelGapMm') value = U.clamp(value, 0, 20);
     else if (path.indexOf('margin') >= 0 || path.indexOf('gap') >= 0) value = Math.max(0, value);
 
     setPath(draft, path, value);
@@ -348,6 +373,8 @@
     if (actionBtn.dataset.psAction === 'auto') {
       draft.sheet.cols = 0;
       draft.sheet.rows = 0;
+    } else if (actionBtn.dataset.psAction === 'rows') {
+      draft.sheet.rows = Math.max(0, Math.round(U.number(actionBtn.dataset.rows, 0)));
     } else if (actionBtn.dataset.psAction === 'reset') {
       draft.sheet.marginTop = 5;
       draft.sheet.marginRight = 5;
@@ -384,6 +411,8 @@
       template.widthMm = U.clamp(U.number(draft.widthMm, 58), 10, 420);
       template.heightMm = U.clamp(U.number(draft.heightMm, 40), 10, 420);
       template.printMode = draft.printMode === 'sheet' ? 'sheet' : 'thermal';
+      template.printMethod = draft.printMethod === 'transfer' ? 'transfer' : 'direct';
+      template.labelGapMm = U.clamp(U.number(draft.labelGapMm, 0), 0, 20);
       template.sheet = sheet;
       template.offsets = {
         x: U.number(draft.offsets.x, 0),
@@ -403,6 +432,8 @@
       widthMm: template.widthMm,
       heightMm: template.heightMm,
       printMode: template.printMode || 'thermal',
+      printMethod: template.printMethod === 'transfer' ? 'transfer' : 'direct',
+      labelGapMm: U.number(template.labelGapMm, 0),
       sheet: Object.assign(M.defaultSheet(), template.sheet || {}),
       offsets: template.offsets || { x: 0, y: 0 }
     });
@@ -429,6 +460,8 @@
               widthMm: template.widthMm,
               heightMm: template.heightMm,
               printMode: template.printMode || 'thermal',
+              printMethod: template.printMethod === 'transfer' ? 'transfer' : 'direct',
+              labelGapMm: U.number(template.labelGapMm, 0),
               sheet: Object.assign(M.defaultSheet(), template.sheet || {}),
               offsets: template.offsets || { x: 0, y: 0 }
             });

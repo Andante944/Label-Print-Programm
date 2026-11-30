@@ -232,7 +232,10 @@
     );
 
     if (el.type === 'text') html += textProps(t, el);
-    else if (el.type === 'barcode') html += barcodeProps(t, el);
+    else if (el.type === 'barcode') {
+      html += barcodeProps(t, el);
+      html += serialProps(el);
+    }
     else if (el.type === 'qr') html += qrProps(t, el);
     else if (el.type === 'image') html += imageProps(el);
     else if (el.type === 'rect' || el.type === 'ellipse') html += shapeProps(el);
@@ -272,6 +275,9 @@
       '<button type="button" class="rich-btn" data-rich-cmd="underline" title="Подчёркнутый"><u>U</u></button>' +
       '<label class="rich-color" title="Цвет выделенного текста"><input type="color" data-rich-color value="' + esc(el.color || '#111111') + '"><span>A</span></label>' +
       '<button type="button" class="rich-clear" data-rich-cmd="removeFormat" title="Убрать форматирование с выделения">Tx</button>' +
+      '<button type="button" class="rich-btn rich-expand" data-rich-expand="1" title="Развернуть редактор" aria-label="Развернуть редактор">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>' +
+      '</button>' +
       '</div>' +
       '<div class="rich-editor js-primary" contenteditable="true" data-rich-editor="1" spellcheck="false">' + initialHtml + '</div>' +
       '<div class="hint" style="margin-top:4px">Выделите слова мышью и нажмите B / I / U или выберите цвет — изменится только выделение.</div>' +
@@ -332,8 +338,36 @@
     );
   }
 
-  function qrProps(t, el) {
-    var status = '';
+  function serialProps(el) {
+    var s = Object.assign({ enabled: false, from: 1, to: 1, step: -1, copies: 1, pad: 0 }, el.serial || {});
+    var values = M.serialValues(s);
+    var hasPlaceholder = String(el.value || '').indexOf('{{serial}}') >= 0;
+
+    function serialField(label, prop, value) {
+      return '<div><label class="mini-label">' + esc(label) + '</label>' +
+        '<input class="input compact" type="number" step="1" data-serial-prop="' + prop + '" value="' + esc(value) + '"></div>';
+    }
+
+    return section('Серия номеров',
+      '<label class="check"><input type="checkbox" data-serial-prop="enabled"' + (s.enabled ? ' checked' : '') + '><span>Печатать серию</span></label>' +
+      '<div class="insp-2col" style="margin-top:7px">' +
+      serialField('От', 'from', s.from) +
+      serialField('До', 'to', s.to) +
+      serialField('Шаг', 'step', s.step) +
+      serialField('Копий на значение', 'copies', s.copies) +
+      serialField('Дополнять нулями', 'pad', s.pad) +
+      '</div>' +
+      (s.enabled
+        ? '<div class="hint">Значений: <b>' + values.length + '</b> · этикеток серии: <b>' + (values.length * s.copies) + '</b> (до умножения на копии строки и задания).</div>'
+        : '') +
+      (s.enabled && !hasPlaceholder
+        ? '<div class="hint" style="color:#b23a2c">В значении штрихкода нет <code>{{serial}}</code> — серия не подставится. Добавьте его в «Значение», например <code>460{{serial}}</code>.</div>'
+        : '') +
+      '<div class="hint">Пример: От 20, До 10, Шаг -1, Копий 10 → номера 20…10 по 10 копий. <code>{{serial}}</code> можно использовать и в тексте.</div>'
+    );
+  }
+
+  function qrProps(t, el) {    var status = '';
     try {
       SP.render.qrSvg(M.resolve(el.value, M.sampleValues(t)), el.ecc);
       status = '<div class="hint" style="color:#117a56">QR строится корректно.</div>';
@@ -411,8 +445,25 @@
     return value;
   }
 
-  function applyInput(input) {
-    var scope = input.dataset.scope;
+  function applySerialInput(input) {
+    var el = store.selectedElement();
+    if (!el || el.type !== 'barcode') return;
+    var prop = input.dataset.serialProp;
+    if (!prop) return;
+    var value = input.type === 'checkbox' ? input.checked : Math.round(U.number(input.value, 0));
+    if (prop === 'copies') value = U.clamp(value, 1, 999);
+    if (prop === 'pad') value = U.clamp(value, 0, 12);
+    var serial = Object.assign({ enabled: false, from: 1, to: 1, step: -1, copies: 1, pad: 0 }, el.serial || {});
+    serial[prop] = value;
+    muted = true;
+    try {
+      store.updateElement(el.id, { serial: serial }, { coalesce: 'serial:' + prop });
+    } finally {
+      muted = false;
+    }
+  }
+
+  function applyInput(input) {    var scope = input.dataset.scope;
     var prop = input.dataset.prop;
     var key = input.dataset.key;
     var type = input.dataset.type || input.type;
@@ -795,6 +846,10 @@
         applyRichColor(input.value);
         return;
       }
+      if (input.dataset && input.dataset.serialProp) {
+        if (input.type !== 'checkbox') applySerialInput(input);
+        return;
+      }
       if (!input.dataset || !input.dataset.scope) return;
       if (input.tagName === 'SELECT' || input.type === 'checkbox') return;
       if (input.dataset.type === 'color-text') return;
@@ -802,7 +857,7 @@
     });
 
     panel.addEventListener('mousedown', function (event) {
-      if (U.closest(event.target, '[data-rich-cmd]')) {
+      if (U.closest(event.target, '[data-rich-cmd]') || U.closest(event.target, '[data-rich-expand]')) {
         event.preventDefault();
         return;
       }
@@ -825,6 +880,11 @@
 
     panel.addEventListener('change', function (event) {
       var input = event.target;
+      if (input.dataset && input.dataset.serialProp) {
+        applySerialInput(input);
+        render();
+        return;
+      }
       if (!input.dataset || !input.dataset.scope) {
         var actionSel = U.closest(event.target, '[data-action="preset"]');
         if (actionSel) {
@@ -857,6 +917,16 @@
     });
 
     panel.addEventListener('click', function (event) {
+      var expandBtn = U.closest(event.target, '[data-rich-expand]');
+      if (expandBtn) {
+        event.preventDefault();
+        var editor = panel.querySelector('[data-rich-editor]');
+        if (editor) {
+          editor.classList.toggle('is-expanded');
+          expandBtn.classList.toggle('is-active', editor.classList.contains('is-expanded'));
+        }
+        return;
+      }
       var richBtn = U.closest(event.target, '[data-rich-cmd]');
       if (richBtn) {
         event.preventDefault();

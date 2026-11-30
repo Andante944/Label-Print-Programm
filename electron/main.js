@@ -525,6 +525,29 @@ function extractJpegBuffers(buffer) {
 function extractBtwStrings(buffer) {
   const result = [];
   const seen = {};
+  const maxStrings = 200;
+
+  function push(text, strict) {
+    if (!text || result.length >= maxStrings) return;
+    text = String(text).replace(/\s+/g, ' ').trim();
+    if (!text || text.length < 2 || text.length > 120) return;
+    if (seen[text]) return;
+    const printable = text.replace(/[^\x20-\x7e\u00a0-\u024f\u0400-\u04ff\u2116]/g, '').length;
+    if (printable / text.length < 0.85) return;
+    const letters = text.replace(/[^A-Za-z\u00a0-\u024f\u0400-\u04ff]/g, '').length;
+    if (!letters) return;
+    if (/^(IHDR|IDAT|IEND|PLTE|tEXt|zTXt|iTXt|pHYs|sRGB|gAMA|tIME|bKGD|sBIT|hIST|tRNS|sPLT)$/i.test(text)) return;
+    if (/^[A-Za-z0-9+/=]{24,}$/.test(text)) return;
+    if (strict) {
+      if (text.length < 5) return;
+      if (letters < 4) return;
+      if (letters / text.length < 0.7) return;
+    }
+    seen[text] = true;
+    result.push(text);
+  }
+
+  // Строки с маркером, который использует контейнер BarTender.
   for (let i = 0; i < buffer.length - 6; i++) {
     if (buffer[i] !== 0xff || buffer[i + 1] !== 0xfe || buffer[i + 2] !== 0xff) continue;
     let length;
@@ -539,15 +562,50 @@ function extractBtwStrings(buffer) {
     if (length < 2 || length > 120) continue;
     const end = start + length * 2;
     if (end > buffer.length) continue;
-    let text = buffer.toString('utf16le', start, end).replace(/\u0000+$/g, '').trim();
-    if (!text || seen[text]) continue;
-    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text)) continue;
-    const printable = text.replace(/[^\x20-\x7e\u00a0-\u024f\u0400-\u04ff\u2116]/g, '').length;
-    if (printable / text.length < 0.85) continue;
-    seen[text] = true;
-    result.push(text);
-    if (result.length >= 100) break;
+    push(buffer.toString('utf16le', start, end).replace(/\u0000+$/g, ''));
   }
+
+  // Резервный проход: обычные ASCII-строки и UTF-16LE.
+  function scanAscii() {
+    let run = '';
+    for (let i = 0; i < buffer.length; i++) {
+      const code = buffer[i];
+      if (code >= 0x20 && code <= 0x7e) {
+        run += String.fromCharCode(code);
+      } else {
+        if (run.length >= 4) push(run, true);
+        run = '';
+      }
+    }
+    if (run.length >= 4) push(run, true);
+  }
+
+  function scanUtf16(offset) {
+    let run = '';
+    for (let i = offset; i + 1 < buffer.length; i += 2) {
+      const code = buffer.readUInt16LE(i);
+      const printable = (code >= 0x20 && code <= 0x7e) ||
+        (code >= 0x00a0 && code <= 0x024f) ||
+        (code >= 0x0400 && code <= 0x04ff) ||
+        code === 0x2116;
+      if (printable) {
+        run += String.fromCharCode(code);
+      } else {
+        if (run.length >= 3) push(run, true);
+        run = '';
+      }
+    }
+    if (run.length >= 3) push(run, true);
+  }
+
+  if (result.length === 0) {
+    scanAscii();
+    if (result.length === 0) {
+      scanUtf16(0);
+      scanUtf16(1);
+    }
+  }
+
   return result;
 }
 
@@ -1069,6 +1127,19 @@ function registerTemplateFileIpc() {  ipcMain.handle('template:open-dialog', asy
     return { ok: true, path: picked.filePath };
   });
 
+  ipcMain.handle('text:save', async (event, payload) => {
+    const text = payload && typeof payload.text === 'string' ? payload.text : '';
+    const name = payload && payload.name ? payload.name : 'label-text.txt';
+    const picked = await dialog.showSaveDialog(mainWindow, {
+      title: 'Сохранить текст',
+      defaultPath: path.join(app.getPath('documents'), safeFileName(name)),
+      filters: [{ name: 'Текст', extensions: ['txt'] }]
+    });
+    if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
+    fs.writeFileSync(picked.filePath, text, 'utf8');
+    return { ok: true, path: picked.filePath };
+  });
+
   ipcMain.handle('shell:show-item', (event, filePath) => {
     if (filePath && fs.existsSync(filePath)) {
       shell.showItemInFolder(filePath);
@@ -1576,6 +1647,77 @@ async function runPageSetupSmoke(win) {
   };
 }
 
+async function runRotationSmoke(win, outDir) {
+  await win.webContents.executeJavaScript('SP.store.setTab("design"); SP.store.setView({ rotation: 0 }); SP.designer.render();');
+  await delay(250);
+
+  const start = await win.webContents.executeJavaScript(`(() => {
+    try {
+      const t = SP.store.active();
+      const el = t.elements.find((e) => e.type === 'text');
+      if (!el) return { ok: false, error: 'no text element' };
+      SP.store.selectElement(el.id);
+      SP.store.setView({ rotation: 90 });
+      SP.designer.render();
+      const stage = document.getElementById('canvas-stage');
+      const rotor = document.getElementById('canvas-rotor');
+      const node = document.querySelector('#canvas-label [data-el-id="' + el.id + '"]');
+      const rect = node.getBoundingClientRect();
+      const scale = SP.designer.getScale();
+      return {
+        ok: true,
+        id: el.id,
+        x: el.x,
+        y: el.y,
+        center: { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
+        stageW: stage.offsetWidth,
+        stageH: stage.offsetHeight,
+        rotorW: rotor.offsetWidth,
+        rotorH: rotor.offsetHeight,
+        transform: getComputedStyle(stage).transform,
+        expectedRotatedW: t.heightMm * (96 / 25.4) * scale,
+        expectedRotatedH: t.widthMm * (96 / 25.4) * scale,
+        info: document.getElementById('canvas-info').textContent
+      };
+    } catch (err) { return { ok: false, error: err && (err.stack || err.message) }; }
+  })()`);
+  if (!start.ok) return start;
+
+  await delay(200);
+  const shot = await win.webContents.capturePage();
+  fs.writeFileSync(path.join(outDir, 'app-rotated.png'), shot.toPNG());
+
+  await smokeDrag(win, start.center, { x: start.center.x + 40, y: start.center.y });
+  await delay(150);
+
+  const moved = await win.webContents.executeJavaScript(`(() => {
+    const el = SP.store.selectedElement();
+    return el ? { x: el.x, y: el.y } : null;
+  })()`);
+
+  await win.webContents.executeJavaScript('SP.store.undo(); SP.store.setView({ rotation: 0 }); SP.designer.render();');
+  await delay(200);
+
+  const dx = moved ? moved.x - start.x : 0;
+  const dy = moved ? moved.y - start.y : 0;
+  const dimensionsOk = Math.abs(start.rotorW - start.expectedRotatedW) < 2 &&
+    Math.abs(start.rotorH - start.expectedRotatedH) < 2;
+  const transformOk = /matrix/.test(start.transform) && !/^none$/.test(start.transform);
+  const movedOk = Math.abs(dx) < 1.2 && dy < -1.5;
+
+  return {
+    ok: dimensionsOk && transformOk && movedOk,
+    dimensionsOk: dimensionsOk,
+    transformOk: transformOk,
+    movedOk: movedOk,
+    dx: dx,
+    dy: dy,
+    info: start.info,
+    rotor: { w: start.rotorW, h: start.rotorH },
+    expected: { w: start.expectedRotatedW, h: start.expectedRotatedH }
+  };
+}
+
 async function runSmoke(win) {
   const outDir = path.join(APP_ROOT, 'smoke');
   fs.mkdirSync(outDir, { recursive: true });
@@ -1641,6 +1783,7 @@ async function runSmoke(win) {
 
   let mouse = { ok: false };
   let barcodeDrag = { ok: false };
+  let rotation = { ok: false };
   try {
     await win.webContents.executeJavaScript(
       '(() => { const t = SP.store.templates().find((x) => x.printMode === "thermal"); if (t) SP.store.setActive(t.id); SP.store.setTab("design"); SP.designer.render(); return true; })()'
@@ -1648,6 +1791,7 @@ async function runSmoke(win) {
     await delay(600);
     mouse = await runMouseSmoke(win);
     barcodeDrag = await runBarcodeDragSmoke(win, outDir);
+    rotation = await runRotationSmoke(win, outDir);
   } catch (err) {
     errors.push('mouse: ' + err.message);
   }
@@ -1738,6 +1882,7 @@ async function runSmoke(win) {
     pageSetup,
     mouse,
     barcodeDrag,
+    rotation,
     consoleErrors: errors
   };
   fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(summary, null, 2));
@@ -1758,6 +1903,7 @@ async function runSmoke(win) {
     updates.ok &&
     richFormat.ok &&
     pageSetup.ok &&
+    rotation.ok &&
     errors.length === 0;
   app.exit(passed ? 0 : 1);
 }

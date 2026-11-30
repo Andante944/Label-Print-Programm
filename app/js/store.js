@@ -16,7 +16,7 @@
     tab: 'design',
     printers: [],
     lastPrinter: '',
-    view: { zoom: 'fit', grid: true, snap: true },
+    view: { zoom: 'fit', grid: true, snap: true, rotation: 0 },
     drafts: {},
     status: { text: 'Готово', kind: 'idle' },
     meta: {}
@@ -405,11 +405,13 @@
   function ensureDraft(template) {
     if (!template) return;
     if (!state.drafts[template.id]) {
-      state.drafts[template.id] = { rows: [emptyRow()], counterStart: null };
+      state.drafts[template.id] = { rows: [emptyRow()], counterStart: null, copies: 1 };
       scheduleSave('settings');
     } else if (!Array.isArray(state.drafts[template.id].rows) || !state.drafts[template.id].rows.length) {
       state.drafts[template.id].rows = [emptyRow()];
       scheduleSave('settings');
+    } else if (!state.drafts[template.id].copies) {
+      state.drafts[template.id].copies = 1;
     }
   }
 
@@ -479,9 +481,40 @@
   }
 
   function totalCopies() {
-    return getRows().reduce(function (sum, r) {
-      return sum + U.clamp(Math.round(U.number(r.copies, 0)), 0, 2000);
+    var sum = getRows().reduce(function (acc, r) {
+      return acc + U.clamp(Math.round(U.number(r.copies, 0)), 0, 2000);
     }, 0);
+    return sum * globalCopies();
+  }
+
+  function globalCopies() {
+    return U.clamp(Math.round(U.number(draft().copies, 1)), 1, 2000);
+  }
+
+  function setGlobalCopies(value) {
+    var d = draft();
+    d.copies = U.clamp(Math.round(U.number(value, 1)), 1, 2000);
+    emit('data');
+    scheduleSave('settings');
+  }
+
+  function labelCount() {
+    var t = active();
+    if (!t) return 0;
+    try {
+      var rows = getRows().filter(function (r) { return U.number(r.copies, 0) > 0; });
+      var serialElement = (t.elements || []).filter(function (el) {
+        return el.type === 'barcode' && el.serial && el.serial.enabled;
+      })[0] || null;
+      var serialCount = serialElement ? M.serialValues(serialElement.serial).length : 1;
+      var perValue = serialElement ? serialElement.serial.copies : 1;
+      var rowCopies = rows.reduce(function (sum, r) {
+        return sum + U.clamp(Math.round(U.number(r.copies, 0)), 0, 2000);
+      }, 0);
+      return Math.min(200000, rowCopies * serialCount * perValue * globalCopies());
+    } catch (err) {
+      return 0;
+    }
   }
 
   function counterStart() {
@@ -550,10 +583,14 @@
       return U.number(r.copies, 0) > 0;
     });
     if (!rows.length) throw new Error('Добавьте хотя бы одну строку и укажите количество копий');
-    var labels = M.buildLabels(t, rows, { counterStart: counterStart() });
+    var estimated = labelCount();
+    if (estimated > 2000) {
+      throw new Error('Слишком много этикеток за один раз: ' + estimated + '. Уменьшите серию или копии.');
+    }
+    var labels = M.buildLabels(t, rows, { counterStart: counterStart(), globalCopies: globalCopies() });
     if (!labels.length) throw new Error('Нет этикеток для печати');
-    if (labels.length > 1000) {
-      throw new Error('Слишком много этикеток за один раз: ' + labels.length + '. Разделите печать на части до 1000.');
+    if (labels.length > 2000) {
+      throw new Error('Слишком много этикеток за один раз: ' + labels.length + '. Разделите печать на части до 2000.');
     }
     var sheet = Object.assign({}, t.sheet);
     var printMode = mode || t.printMode || 'thermal';
@@ -566,7 +603,7 @@
       offsets: { x: U.number(t.offsets.x, 0), y: U.number(t.offsets.y, 0) },
       pageSizeMm: printMode === 'sheet'
         ? { width: sheet.paperWidthMm, height: sheet.paperHeightMm }
-        : { width: t.widthMm, height: t.heightMm },
+        : { width: t.widthMm, height: t.heightMm + U.number(t.labelGapMm, 0) },
       printer: { deviceName: printerName },
       labelCount: labels.length,
       createdAt: new Date().toISOString()
@@ -582,6 +619,18 @@
     var t = job.template;
     var visible = (t.elements || []).filter(function (el) { return !el.hidden; });
     if (!visible.length) problems.push('В шаблоне нет видимых элементов.');
+
+    var serialElement = visible.filter(function (el) {
+      return el.type === 'barcode' && el.serial && el.serial.enabled;
+    })[0] || null;
+    if (serialElement) {
+      if (String(serialElement.value || '').indexOf('{{serial}}') < 0) {
+        problems.push('У штрихкода включена серия, но в значении нет {{serial}}. Добавьте поле в значение штрихкода.');
+      }
+      if (!M.serialValues(serialElement.serial).length) {
+        problems.push('Серия штрихкода пустая: проверьте поля «От», «До» и «Шаг».');
+      }
+    }
 
     visible.forEach(function (el) {
       if (el.type !== 'barcode' || problems.length >= 5) return;
@@ -735,7 +784,8 @@
     var found = state.templates.filter(function (t) { return t.id === wanted; })[0];
     state.activeId = found ? wanted : state.templates[0].id;
     state.lastPrinter = settings.lastPrinter || '';
-    state.view = Object.assign({ zoom: 'fit', grid: true, snap: true }, settings.view || {});
+    state.view = Object.assign({ zoom: 'fit', grid: true, snap: true, rotation: 0 }, settings.view || {});
+    state.view.rotation = ((Math.round(U.number(state.view.rotation, 0) / 90) * 90) % 360 + 360) % 360;
     state.drafts = settings.drafts && typeof settings.drafts === 'object' ? settings.drafts : {};
     state.templates.forEach(ensureDraft);
     ensureDraft(active());
@@ -801,6 +851,9 @@
     clearRows: clearRows,
     duplicateRow: duplicateRow,
     totalCopies: totalCopies,
+    globalCopies: globalCopies,
+    setGlobalCopies: setGlobalCopies,
+    labelCount: labelCount,
     counterStart: counterStart,
     setCounterStart: setCounterStart,
     setTab: setTab,

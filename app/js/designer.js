@@ -9,6 +9,7 @@
 
   var area = null;
   var viewport = null;
+  var rotor = null;
   var stage = null;
   var labelHost = null;
   var gridEl = null;
@@ -31,14 +32,23 @@
     });
   }
 
+  function rotation() {
+    var value = U.number(store.state.view.rotation, 0);
+    value = ((Math.round(value / 90) * 90) % 360 + 360) % 360;
+    return value;
+  }
+
   function computeScale(template) {
     var zoom = store.state.view.zoom;
     if (zoom !== 'fit' && zoom != null) {
       return U.clamp(Number(zoom) || 1, 0.1, 6);
     }
     if (!viewport) return 1;
-    var naturalW = template.widthMm * U.PX_PER_MM;
-    var naturalH = template.heightMm * U.PX_PER_MM;
+    var rot = rotation();
+    var widthMm = rot === 90 || rot === 270 ? template.heightMm : template.widthMm;
+    var heightMm = rot === 90 || rot === 270 ? template.widthMm : template.heightMm;
+    var naturalW = widthMm * U.PX_PER_MM;
+    var naturalH = heightMm * U.PX_PER_MM;
     var availW = Math.max(80, viewport.clientWidth - 48);
     var availH = Math.max(80, viewport.clientHeight - 48);
     return U.clamp(Math.min(availW / naturalW, availH / naturalH), 0.12, 2.2);
@@ -72,8 +82,11 @@
     var stageRect = stage.getBoundingClientRect();
     var originX = stageRect.left - viewRect.left;
     var originY = stageRect.top - viewRect.top;
-    var labelW = t.widthMm * pxPerMm;
-    var labelH = t.heightMm * pxPerMm;
+    var rot = rotation();
+    var visualWmm = rot === 90 || rot === 270 ? t.heightMm : t.widthMm;
+    var visualHmm = rot === 90 || rot === 270 ? t.widthMm : t.heightMm;
+    var labelW = visualWmm * pxPerMm;
+    var labelH = visualHmm * pxPerMm;
 
     tc.fillStyle = 'rgba(37, 99, 235, 0.075)';
     tc.fillRect(originX, 0, labelW, topH);
@@ -146,8 +159,25 @@
     scale = computeScale(t);
     pxPerMm = U.PX_PER_MM * scale;
 
-    stage.style.width = (t.widthMm * pxPerMm) + 'px';
-    stage.style.height = (t.heightMm * pxPerMm) + 'px';
+    var rot = rotation();
+    var widthPx = t.widthMm * pxPerMm;
+    var heightPx = t.heightMm * pxPerMm;
+    var visualW = rot === 90 || rot === 270 ? heightPx : widthPx;
+    var visualH = rot === 90 || rot === 270 ? widthPx : heightPx;
+
+    stage.style.width = widthPx + 'px';
+    stage.style.height = heightPx + 'px';
+    rotor.style.width = visualW + 'px';
+    rotor.style.height = visualH + 'px';
+
+    if (rot === 90 || rot === 270) {
+      stage.style.left = ((heightPx - widthPx) / 2) + 'px';
+      stage.style.top = ((widthPx - heightPx) / 2) + 'px';
+    } else {
+      stage.style.left = '0px';
+      stage.style.top = '0px';
+    }
+    stage.style.transform = rot ? 'rotate(' + rot + 'deg)' : 'none';
 
     var values = M.sampleValues(t);
     SP.render.renderLabelInto(labelHost, t, values, { mode: 'screen', scale: scale });
@@ -158,8 +188,15 @@
     gridEl.style.backgroundSize = (5 * pxPerMm) + 'px ' + (5 * pxPerMm) + 'px';
     gridEl.classList.toggle('is-visible', !!gridOn);
 
+    var rotateLabel = document.getElementById('rotate-view-label');
+    if (rotateLabel) rotateLabel.textContent = 'Вид ' + rot + '°';
+    var rotateBtn = document.getElementById('btn-rotate-view');
+    if (rotateBtn) rotateBtn.classList.toggle('is-active', rot !== 0);
+
     infoEl.innerHTML =
       '<strong>' + U.escapeHtml(t.name) + '</strong>' +
+      '<span class="sep">·</span>' + t.widthMm + ' × ' + t.heightMm + ' мм' +
+      (rot ? '<span class="sep">·</span>вид ' + rot + '°' : '') +
       '<span class="sep">·</span>' + (t.printMode === 'sheet' ? 'печать на A4-листе' : 'термопечать (рулон)') +
       '<span class="sep">·</span>' + t.elements.length + ' эл.' +
       '<span class="sep">·</span>' + Math.round(scale * 100) + '%';
@@ -219,11 +256,22 @@
     overlay.appendChild(box);
   }
 
-  function pointerMm(event, rect) {
+  function pointerMm(event, rect, rot, stageWidth, stageHeight) {
     var r = rect || stage.getBoundingClientRect();
+    var angle = U.number(rot, 0) * Math.PI / 180;
+    var cos = Math.cos(angle);
+    var sin = Math.sin(angle);
+    var centerX = r.left + r.width / 2;
+    var centerY = r.top + r.height / 2;
+    var vx = event.clientX - centerX;
+    var vy = event.clientY - centerY;
+    var qx = cos * vx + sin * vy;
+    var qy = -sin * vx + cos * vy;
+    var localW = stageWidth || stage.offsetWidth;
+    var localH = stageHeight || stage.offsetHeight;
     return {
-      x: (event.clientX - r.left) / pxPerMm,
-      y: (event.clientY - r.top) / pxPerMm
+      x: (localW / 2 + qx) / pxPerMm,
+      y: (localH / 2 + qy) / pxPerMm
     };
   }
 
@@ -236,15 +284,21 @@
   function startDrag(event, mode, handle, el) {
     if (event.button !== 0) return;
     var rect = stage.getBoundingClientRect();
+    var rot = rotation();
     drag = {
       mode: mode,
       handle: handle,
       pointerId: event.pointerId,
       rect: {
         left: rect.left,
-        top: rect.top
+        top: rect.top,
+        width: rect.width,
+        height: rect.height
       },
-      start: pointerMm(event, rect),
+      rotation: rot,
+      stageW: stage.offsetWidth,
+      stageH: stage.offsetHeight,
+      start: pointerMm(event, rect, rot, stage.offsetWidth, stage.offsetHeight),
       startEl: { x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation },
       el: el,
       moved: false,
@@ -265,7 +319,7 @@
   function onPointerMove(event) {
     if (!drag) return;
     var el = drag.el;
-    var p = pointerMm(event, drag.rect);
+    var p = pointerMm(event, drag.rect, drag.rotation, drag.stageW, drag.stageH);
     var dx = p.x - drag.start.x;
     var dy = p.y - drag.start.y;
 
@@ -419,9 +473,15 @@
     }, { coalesce: 'nudge:' + el.id });
   }
 
+  function rotateView() {
+    var next = (rotation() + 90) % 360;
+    store.setView({ rotation: next });
+  }
+
   function init() {
     area = document.getElementById('canvas-area');
     viewport = document.getElementById('canvas-viewport');
+    rotor = document.getElementById('canvas-rotor');
     stage = document.getElementById('canvas-stage');
     labelHost = document.getElementById('canvas-label');
     gridEl = document.getElementById('canvas-grid');
@@ -444,6 +504,9 @@
 
     stage.addEventListener('pointerdown', onStagePointerDown);
     stage.addEventListener('dblclick', onStageDoubleClick);
+
+    var rotateBtn = document.getElementById('btn-rotate-view');
+    if (rotateBtn) rotateBtn.addEventListener('click', rotateView);
 
     store.on('template', scheduleRender);
     store.on('selection', updateOverlay);
@@ -513,6 +576,8 @@
     fit: function () { store.setView({ zoom: 'fit' }); render(); },
     setZoom: function (value) { store.setView({ zoom: value }); render(); },
     nudge: nudge,
+    rotateView: rotateView,
+    rotation: rotation,
     syncZoomSelect: syncZoomSelect,
     focusCanvas: function () {
       if (stage) stage.focus({ preventScroll: true });

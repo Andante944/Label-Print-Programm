@@ -115,7 +115,7 @@
   function updateSummary() {
     if (!summaryEl) return;
     var rows = store.getRows();
-    var copies = store.totalCopies();
+    var copies = store.labelCount();
     var t = store.active();
     summaryEl.innerHTML =
       '<span>Строк: <strong>' + rows.length + '</strong></span>' +

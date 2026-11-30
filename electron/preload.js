@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('desktop', {
   openTemplateDialog: () => ipcRenderer.invoke('template:open-dialog'),
   openTemplatePath: (filePath) => ipcRenderer.invoke('template:open-path', filePath),
   saveTemplateFile: (payload, name) => ipcRenderer.invoke('template:save-as', { payload, name }),
+  saveTextFile: (text, name) => ipcRenderer.invoke('text:save', { text, name }),
   showItemInFolder: (filePath) => ipcRenderer.invoke('shell:show-item', filePath),
   takeOpenFile: () => ipcRenderer.invoke('app:take-open-file'),
   onOpenFile: (callback) => {

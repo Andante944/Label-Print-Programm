@@ -48,7 +48,7 @@
     { id: 'UPC', name: 'UPC-A (11–12 цифр)' }
   ];
 
-  var BUILTIN_KEYS = ['date', 'time', 'datetime', 'counter'];
+  var BUILTIN_KEYS = ['date', 'time', 'datetime', 'counter', 'serial'];
 
   var SAMPLE_VALUES = {
     name: 'Кофе зерновой 1 кг',
@@ -116,7 +116,8 @@
       showText: true,
       textSizePt: 6,
       lineColor: '#000000',
-      background: '#ffffff'
+      background: '#ffffff',
+      serial: { enabled: false, from: 1, to: 1, step: -1, copies: 1, pad: 0 }
     }, patch || {}));
   }
 
@@ -301,6 +302,8 @@
       counter: { start: 1, step: 1, pad: 0, prefix: '', suffix: '' },
       sheet: Object.assign(defaultSheet(), preset && preset.sheet ? preset.sheet : {}),
       offsets: { x: 0, y: 0 },
+      printMethod: 'direct',
+      labelGapMm: 0,
       printMode: (preset && preset.mode) || 'thermal',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
@@ -321,6 +324,8 @@
       counter: Object.assign({ start: 1, step: 1, pad: 0, prefix: '', suffix: '' }, t.counter || {}),
       sheet: Object.assign(defaultSheet(), t.sheet || {}),
       offsets: Object.assign({ x: 0, y: 0 }, t.offsets || {}),
+      printMethod: t.printMethod === 'transfer' ? 'transfer' : 'direct',
+      labelGapMm: U.clamp(U.number(t.labelGapMm, 0), 0, 20),
       printMode: t.printMode === 'sheet' ? 'sheet' : 'thermal',
       createdAt: t.createdAt || new Date().toISOString(),
       updatedAt: t.updatedAt || new Date().toISOString()
@@ -393,6 +398,15 @@
       el.textSizePt = U.clamp(U.number(raw.textSizePt, 6), 3, 40);
       el.showText = raw.showText !== false;
       el.symbology = BARCODE_FORMATS.some(function (f) { return f.id === raw.symbology; }) ? raw.symbology : 'CODE128';
+      var serial = raw.serial || {};
+      el.serial = {
+        enabled: !!serial.enabled,
+        from: Math.round(U.number(serial.from, 1)),
+        to: Math.round(U.number(serial.to, 1)),
+        step: Math.round(U.number(serial.step, -1)),
+        copies: U.clamp(Math.round(U.number(serial.copies, 1)), 1, 999),
+        pad: U.clamp(Math.round(U.number(serial.pad, 0)), 0, 12)
+      };
     }
     if (type === 'qr') {
       el.ecc = ['L', 'M', 'Q', 'H'].indexOf(raw.ecc) >= 0 ? raw.ecc : 'M';
@@ -439,13 +453,14 @@
     return (counter.prefix || '') + text + (counter.suffix || '');
   }
 
-  function buildValues(template, rawValues, counterValue) {
+  function buildValues(template, rawValues, counterValue, serialValue) {
     var values = {};
     var source = rawValues || {};
     template.fields.forEach(function (field) {
       values[field.key] = formatField(field, source[field.key]);
     });
     values.counter = formatCounter(template.counter, counterValue);
+    values.serial = serialValue == null ? '' : String(serialValue);
     values.date = U.today();
     values.time = U.formatTime();
     values.datetime = values.date + ' ' + values.time;
@@ -457,21 +472,87 @@
     template.fields.forEach(function (field) {
       raw[field.key] = field.defaultValue || DESIGNER_SAMPLES[field.key] || field.label;
     });
-    return buildValues(template, raw, template.counter.start);
+    var values = buildValues(template, raw, template.counter.start);
+    var serialElement = (template.elements || []).filter(function (el) {
+      return el.type === 'barcode' && el.serial && el.serial.enabled;
+    })[0] || null;
+    if (serialElement) {
+      values.serial = formatSerialValue(serialElement.serial, serialElement.serial.from);
+    }
+    return values;
+  }
+
+  function serialValues(serial) {
+    var s = serial || {};
+    var from = Math.round(U.number(s.from, 0));
+    var to = Math.round(U.number(s.to, from));
+    var step = Math.round(U.number(s.step, -1));
+    if (!step) return [from];
+    var direction = step > 0 ? 1 : -1;
+    if ((to - from) * direction < 0) return [from];
+    var list = [];
+    var value = from;
+    var guard = 0;
+    while (guard < 2000) {
+      list.push(value);
+      if (value === to) break;
+      value += step;
+      if (direction > 0 ? value > to : value < to) break;
+      guard++;
+    }
+    return list.length ? list : [from];
+  }
+
+  function formatSerialValue(serial, value) {
+    var text = String(value);
+    var pad = Math.round(U.number(serial && serial.pad, 0));
+    if (pad > 0) {
+      var negative = text.charAt(0) === '-';
+      var digits = negative ? text.slice(1) : text;
+      while (digits.length < pad) digits = '0' + digits;
+      text = (negative ? '-' : '') + digits;
+    }
+    return text;
   }
 
   function buildLabels(template, rows, opts) {
     opts = opts || {};
     var counter = opts.counterStart == null ? template.counter.start : U.number(opts.counterStart, template.counter.start);
     var step = template.counter.step;
+    var serialElement = (template.elements || []).filter(function (el) {
+      return el.type === 'barcode' && el.serial && el.serial.enabled;
+    })[0] || null;
+    var serials = serialElement ? serialValues(serialElement.serial) : [null];
+    var perValueCopies = serialElement ? U.clamp(Math.round(U.number(serialElement.serial.copies, 1)), 1, 999) : 1;
     var labels = [];
+
     (rows || []).forEach(function (row) {
-      var copies = U.clamp(Math.round(U.number(row.copies, 1)), 0, 2000);
-      for (var i = 0; i < copies; i++) {
-        labels.push(buildValues(template, row.values || {}, counter));
-        counter += step;
-      }
+      if (labels.length >= 5000) return;
+      var rowCopies = U.clamp(Math.round(U.number(row.copies, 1)), 0, 2000);
+      serials.forEach(function (serialValue) {
+        if (labels.length >= 5000) return;
+        var copies = rowCopies * perValueCopies;
+        for (var i = 0; i < copies; i++) {
+          if (labels.length >= 5000) break;
+          labels.push(buildValues(
+            template,
+            row.values || {},
+            counter,
+            serialElement ? formatSerialValue(serialElement.serial, serialValue) : null
+          ));
+          counter += step;
+        }
+      });
     });
+
+    var globalCopies = U.clamp(Math.round(U.number(opts.globalCopies, 1)), 1, 2000);
+    if (globalCopies > 1 && labels.length) {
+      var base = labels;
+      labels = [];
+      for (var g = 0; g < globalCopies; g++) {
+        for (var j = 0; j < base.length; j++) labels.push(base[j]);
+      }
+    }
     return labels;
   }
 
@@ -527,6 +608,8 @@
     factory: factory,
     buildValues: buildValues,
     buildLabels: buildLabels,
+    serialValues: serialValues,
+    formatSerialValue: formatSerialValue,
     sampleValues: sampleValues,
     formatField: formatField,
     formatCounter: formatCounter,

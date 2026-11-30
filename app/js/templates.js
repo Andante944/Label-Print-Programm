@@ -301,6 +301,58 @@
     }
   }
 
+  function copyBtwTexts(result) {
+    var texts = result.texts || [];
+    if (!texts.length) {
+      ui.toast('В этом .btw текстовые строки не найдены', 'warn');
+      return;
+    }
+    var text = texts.join('\r\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        ui.toast('Скопировано строк: ' + texts.length, 'ok');
+      }).catch(function () {
+        fallbackCopy(text, texts.length);
+      });
+    } else {
+      fallbackCopy(text, texts.length);
+    }
+  }
+
+  function fallbackCopy(text, count) {
+    var area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    try {
+      document.execCommand('copy');
+      ui.toast('Скопировано строк: ' + count, 'ok');
+    } catch (err) {
+      ui.toast('Не удалось скопировать. Выделите текст в списке вручную.', 'warn');
+    }
+    area.remove();
+  }
+
+  async function saveBtwTexts(result) {
+    var texts = result.texts || [];
+    if (!texts.length) {
+      ui.toast('В этом .btw текстовые строки не найдены', 'warn');
+      return;
+    }
+    var baseName = String(result.fileName || 'barTender').replace(/\.btw$/i, '');
+    var text = texts.join('\r\n');
+    if (window.desktop && window.desktop.saveTextFile) {
+      var saved = await window.desktop.saveTextFile(text, baseName + '-text.txt');
+      if (saved && saved.ok) ui.toast('Текст сохранён: ' + saved.path, 'ok', { timeout: 6000 });
+      else if (saved && !saved.canceled) ui.toast(saved.error || 'Не удалось сохранить текст', 'error');
+      return;
+    }
+    U.downloadText(baseName + '-text.txt', text, 'text/plain;charset=utf-8');
+    ui.toast('Текст сохранён', 'ok');
+  }
+
   function showBtwModal(result) {
     var preview = result.preview;
     var baseName = String(result.fileName || 'BarTender').replace(/\.btw$/i, '');
@@ -316,11 +368,13 @@
       : '<div class="btw-empty">Превью внутри файла не найдено — можно создать пустой шаблон нужного размера и повторить дизайн вручную.</div>';
 
     var textsHtml = texts.length
-      ? '<details class="btw-texts"><summary>Текстовые строки из файла (' + texts.length + ')</summary>' +
+      ? '<details class="btw-texts" open><summary>Текстовые строки из файла (' + texts.length + ')</summary>' +
         '<div class="btw-text-list">' + texts.slice(0, 100).map(function (text) {
           return '<div>' + U.escapeHtml(text) + '</div>';
-        }).join('') + '</div></details>'
-      : '';
+        }).join('') + '</div>' +
+        '<div class="hint" style="margin-top:4px">Выделите нужное и скопируйте, или используйте «Скопировать текст» / «Сохранить TXT».</div>' +
+        '</details>'
+      : '<div class="hint" style="margin-top:8px">Текстовые строки в этом .btw не найдены — остаётся превью-подложка.</div>';
 
     var bodyHtml = '<div class="modal-message">' +
       '<p><b>' + U.escapeHtml(result.fileName || '') + '</b> — файл BarTender. Формат закрытый: объекты (текст, штрихкоды, привязки к данным) нельзя импортировать как элементы.</p>' +
@@ -350,6 +404,20 @@
             if (window.desktop && window.desktop.showItemInFolder && result.filePath) {
               window.desktop.showItemInFolder(result.filePath);
             }
+            return false;
+          }
+        },
+        {
+          label: 'Скопировать текст',
+          onClick: function () {
+            copyBtwTexts(result);
+            return false;
+          }
+        },
+        {
+          label: 'Сохранить TXT',
+          onClick: function () {
+            saveBtwTexts(result);
             return false;
           }
         },

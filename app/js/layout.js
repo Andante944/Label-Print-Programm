@@ -47,12 +47,13 @@
     };
   };
 
-  L.thermalPages = function (template, values, offsets) {
+  L.thermalPages = function (template, values, offsets, gapMm) {
     var off = offsets || { x: 0, y: 0 };
+    var gap = Math.max(0, U.number(gapMm, 0));
     return (values || []).map(function (vals) {
       return {
         widthMm: template.widthMm,
-        heightMm: template.heightMm,
+        heightMm: template.heightMm + gap,
         items: [{ x: U.number(off.x, 0), y: U.number(off.y, 0), values: vals }]
       };
     });
@@ -100,7 +101,7 @@
   L.buildPages = function (template, values, opts) {
     var o = opts || {};
     if (o.mode === 'sheet') return L.sheetPages(template, values, o.sheet || template.sheet, o.offsets || template.offsets);
-    return L.thermalPages(template, values, o.offsets || template.offsets);
+    return L.thermalPages(template, values, o.offsets || template.offsets, template.labelGapMm || 0);
   };
 
   L.summary = function (template, sheet) {

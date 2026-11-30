@@ -163,8 +163,11 @@
     if (!sideEl) return;
     var t = store.active();
     if (!t) { sideEl.innerHTML = ''; return; }
-    var labels = store.totalCopies();
+    var labels = store.labelCount();
     var mode = t.printMode || 'thermal';
+    var serialElement = (t.elements || []).filter(function (el) {
+      return el.type === 'barcode' && el.serial && el.serial.enabled;
+    })[0] || null;
 
     var html = '';
     html += '<div class="side-section"><div class="side-title">Режим печати</div>' + modeCards(t) + '</div>';
@@ -173,9 +176,37 @@
       '<div class="side-title">Параметры</div>' +
       '<div class="side-meta"><span>Этикетка</span><strong>' + t.widthMm + ' × ' + t.heightMm + ' мм</strong></div>' +
       '<div class="side-meta"><span>Печать</span><strong>' + (mode === 'sheet' ? 'лист A4' : 'термо, по одной') + '</strong></div>' +
-      '<div class="side-meta"><span>Копий к печати</span><strong>' + labels + '</strong></div>' +
+      '<div class="side-meta"><span>Копий задания</span>' +
+      '<input class="input compact" style="width:70px;height:26px;text-align:right" type="number" min="1" max="2000" step="1" data-global-copies value="' + store.globalCopies() + '">' +
+      '</div>' +
+      '<div class="side-meta"><span>Всего этикеток</span><strong id="print-total">' + labels + '</strong></div>' +
       '<div class="side-meta"><span>Шаблон</span><strong>' + esc(t.name) + '</strong></div>' +
+      (serialElement
+        ? '<div class="side-meta"><span>Серия</span><strong>' +
+          M.serialValues(serialElement.serial).length + ' знач. × ' +
+          serialElement.serial.copies + ' копий</strong></div>'
+        : '') +
       '</div>';
+
+    if (serialElement && String(serialElement.value || '').indexOf('{{serial}}') < 0) {
+      html += '<div class="printer-empty">В значении штрихкода нет <b>{{serial}}</b> — серия не подставится. Откройте штрихкод в дизайне и добавьте поле.</div>';
+    }
+
+    if (mode !== 'sheet') {
+      html += '<div class="side-section">' +
+        '<div class="side-title">Термопечать</div>' +
+        '<select class="select" data-print-method>' +
+        '<option value="direct"' + (t.printMethod !== 'transfer' ? ' selected' : '') + '>Термопечать (прямая)</option>' +
+        '<option value="transfer"' + (t.printMethod === 'transfer' ? ' selected' : '') + '>Термотрансфер</option>' +
+        '</select>' +
+        '<div class="side-meta" style="margin-top:7px"><span>Зазор между этикетками</span>' +
+        '<input class="input compact" style="width:70px;height:26px;text-align:right" type="number" min="0" max="20" step="0.5" data-label-gap value="' + U.number(t.labelGapMm, 0) + '">' +
+        '</div>' +
+        '<div class="hint" style="margin-top:4px">Метод печати и зазор должны совпадать с настройками драйвера. Если драйвер уже учитывает зазор, оставьте 0.</div>' +
+        '<button type="button" class="btn btn-ghost" style="width:100%;margin-top:6px;height:27px;font-size:11.5px" data-action="printer-properties">Настройки драйвера…</button>' +
+        '</div>';
+    }
+
     html += sheetSection(t);
     html += offsetsSection(t);
 
@@ -234,7 +265,7 @@
   function currentLabels(t) {
     var rows = store.getRows().filter(function (r) { return U.number(r.copies, 0) > 0; });
     if (!rows.length) return [];
-    return M.buildLabels(t, rows, { counterStart: store.counterStart() });
+    return M.buildLabels(t, rows, { counterStart: store.counterStart(), globalCopies: store.globalCopies() });
   }
 
   function renderPreview() {
@@ -371,6 +402,18 @@
     if (select.dataset && select.dataset.printer) {
       store.setLastPrinter(select.value);
       schedulePreview();
+      return;
+    }
+    if (select.dataset && 'printMethod' in select.dataset) {
+      sideMuted = true;
+      try {
+        store.mutate(function (tpl) {
+          tpl.printMethod = select.value === 'transfer' ? 'transfer' : 'direct';
+        });
+      } finally {
+        sideMuted = false;
+      }
+      schedulePreview();
     }
   }
 
@@ -379,6 +422,26 @@
     if (!input.dataset) return;
     var t = store.active();
     if (!t) return;
+
+    if ('globalCopies' in input.dataset) {
+      store.setGlobalCopies(input.value);
+      var total = sideEl.querySelector('#print-total');
+      if (total) total.textContent = String(store.labelCount());
+      schedulePreview();
+      return;
+    }
+
+    if ('labelGap' in input.dataset) {
+      var gap = U.clamp(U.number(input.value, 0), 0, 20);
+      sideMuted = true;
+      try {
+        store.mutate(function (tpl) { tpl.labelGapMm = gap; }, { coalesce: 'label-gap' });
+      } finally {
+        sideMuted = false;
+      }
+      schedulePreview();
+      return;
+    }
 
     if (input.dataset.sheetProp) {
       var prop = input.dataset.sheetProp;
@@ -486,11 +549,12 @@
     var name = store.state.lastPrinter || '';
     var printer = (store.state.printers || []).filter(function (p) { return p.name === name; })[0] || null;
     var mode = t.printMode || 'thermal';
+    var gap = U.number(t.labelGapMm, 0);
     var pageText = mode === 'sheet'
       ? t.sheet.paperWidthMm + ' × ' + t.sheet.paperHeightMm + ' мм (лист)'
-      : t.widthMm + ' × ' + t.heightMm + ' мм (этикетка)';
+      : t.widthMm + ' × ' + (t.heightMm + gap) + ' мм (этикетка' + (gap ? ' + зазор ' + gap : '') + ')';
     var grid = mode === 'sheet' ? SP.layout.summary(t, t.sheet) : '';
-    var copies = store.totalCopies();
+    var copies = store.labelCount();
     var driverHint = mode === 'sheet'
       ? 'A4, поля 0, масштаб 100%'
       : t.widthMm + ' × ' + t.heightMm + ' мм, поля 0, масштаб 100%';
@@ -500,7 +564,9 @@
       checkRow(name ? (printer ? 'ok' : 'bad') : 'bad', 'Принтер',
         name ? esc(name) + (printer ? ' — найден' : ' — нет в системе') : '<b>не выбран</b>') +
       checkRow('ok', 'Режим', mode === 'sheet' ? 'Лист A4' : 'Термо (рулон)') +
+      (mode !== 'sheet' ? checkRow('ok', 'Метод', t.printMethod === 'transfer' ? 'Термотрансфер' : 'Термопечать') : '') +
       checkRow('ok', 'Страница', esc(pageText)) +
+      (mode !== 'sheet' ? checkRow('ok', 'Зазор', gap + ' мм') : '') +
       (grid ? checkRow('ok', 'Раскладка', esc(grid)) : '') +
       checkRow(copies > 0 ? 'ok' : 'info', 'В таблице', copies + ' ' + plural(copies, ['этикетка', 'этикетки', 'этикеток'])) +
       checkRow('ok', 'Смещение', 'X ' + t.offsets.x + ' мм, Y ' + t.offsets.y + ' мм') +

@@ -91,6 +91,9 @@
               <button type="button" class="tool tool-accent" id="btn-page-setup" title="Размер этикетки, бумага, поля, колонки и строки">
                 <span class="tool-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="18" rx="1.5"></rect><path d="M8 7h8M8 11h8M8 15h5"></path></svg></span><span>Страница</span>
               </button>
+              <button type="button" class="tool" id="btn-rotate-view" title="Повернуть вид на 90° (Ctrl+X). Печать не меняется">
+                <span class="tool-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a8 8 0 0 1 14.5-3.5L21 8"></path><path d="M21 3v5h-5"></path><rect x="9" y="13" width="7" height="8" rx="1"></rect></svg></span><span id="rotate-view-label">Вид 0°</span>
+              </button>
             </div>
             <div class="toolbar-spacer"></div>
             <label class="check"><input type="checkbox" id="chk-grid" checked><span>Сетка</span></label>
@@ -113,10 +116,12 @@
               <canvas class="ruler ruler-left" id="ruler-left"></canvas>
               <div class="canvas-viewport" id="canvas-viewport">
                 <div class="canvas-board" id="canvas-board">
-                  <div class="canvas-stage" id="canvas-stage" tabindex="-1">
-                    <div class="canvas-label" id="canvas-label"></div>
-                    <div class="canvas-grid" id="canvas-grid"></div>
-                    <div class="selection-layer" id="selection-layer"></div>
+                  <div class="canvas-rotor" id="canvas-rotor">
+                    <div class="canvas-stage" id="canvas-stage" tabindex="-1">
+                      <div class="canvas-label" id="canvas-label"></div>
+                      <div class="canvas-grid" id="canvas-grid"></div>
+                      <div class="selection-layer" id="selection-layer"></div>
+                    </div>
                   </div>
                 </div>
               </div>

@@ -339,6 +339,17 @@
       var gapPages = SP.layout.thermalPages({ widthMm: 58, heightMm: 40 }, [{ serial: '1' }], { x: 0, y: 0 }, 3);
       var gapOk = gapPages.length === 1 && Math.abs(gapPages[0].heightMm - 43) < 0.001;
 
+      var multiTemplate = {
+        widthMm: 50, heightMm: 30, rollWidthMm: 104,
+        thermalCols: 3, thermalGapXMm: 3, labelGapMm: 2
+      };
+      var multiInfo = SP.layout.thermalInfo(multiTemplate);
+      var multiPages = SP.layout.thermalPages(multiTemplate, [{}, {}, {}], { x: 0, y: 0 }, 2);
+      var thermalMultiOk = multiInfo.autoCols === 2 && multiInfo.cols === 2 &&
+        multiInfo.pageWidth === 104 && multiInfo.pageHeight === 32 &&
+        multiPages.length === 2 && multiPages[0].items.length === 2 &&
+        multiPages[0].items[1].x === 53;
+
       var shortcutBase = store.active().elements.length;
       store.addElement('text');
       var shortcutAdded = store.active().elements.length === shortcutBase + 1;
@@ -359,7 +370,7 @@
 
       t = store.active();
       return {
-        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk && sheetRowsOk && richOk && dropOverlayOk && rotateOk && serialOk && gapOk,
+        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk && sheetRowsOk && richOk && dropOverlayOk && rotateOk && serialOk && gapOk && thermalMultiOk,
         templates: store.templates().length,
         active: t.name,
         elements: t.elements.length,
@@ -382,6 +393,7 @@
         rotateOk: rotateOk,
         serialOk: serialOk,
         gapOk: gapOk,
+        thermalMultiOk: thermalMultiOk,
         labels: labels.length,
         pages: pages.length,
         sheetPages: sheetPages.length,

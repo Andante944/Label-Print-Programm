@@ -53,6 +53,13 @@
     return match ? match.id : 'custom';
   }
 
+  function labelPresetFor(w, h) {
+    var match = M.LABEL_PRESETS.filter(function (p) {
+      return p.widthMm === w && p.heightMm === h;
+    })[0];
+    return match ? match.id : 'custom';
+  }
+
   function formHtml() {
     var paperOptions = PAPER_PRESETS.map(function (p) {
       return '<option value="' + p.id + '">' + esc(p.name) + '</option>';
@@ -87,9 +94,17 @@
       '<option value="transfer">Термотрансфер</option>' +
       '</select>' +
       '<div class="insp-2col" style="margin-top:7px">' +
-      field('Зазор', 'labelGapMm', 'мм', 'min="0" max="20" step="0.5"') +
+      field('Ширина рулона', 'rollWidthMm', 'мм', 'min="20" max="500" step="0.5"') +
+      field('Колонок в ряд', 'thermalCols', '', 'min="1" max="10" step="1"') +
+      field('Зазор по ширине', 'thermalGapXMm', 'мм', 'min="0" max="20" step="0.5"') +
+      field('Зазор по длине', 'labelGapMm', 'мм', 'min="0" max="20" step="0.5"') +
       '</div>' +
-      '<div class="hint" style="margin-top:4px">Метод печати и зазор также должны совпадать с настройками драйвера принтера.</div>' +
+      '<div class="seg-mini" style="margin-top:6px">' +
+      '<button type="button" data-ps-action="thermal-cols" data-cols="1">1 в ряд</button>' +
+      '<button type="button" data-ps-action="thermal-cols" data-cols="2">2 в ряд</button>' +
+      '<button type="button" data-ps-action="thermal-cols" data-cols="3">3 в ряд</button>' +
+      '</div>' +
+      '<div class="hint" style="margin-top:4px">Шаг = ширина этикетки + зазор по ширине. Количество в ряд ограничено шириной рулона и драйвером.</div>' +
       '</div>' +
 
       '<div class="ps-section ps-sheet-only">' +
@@ -104,11 +119,18 @@
       '</div>' +
 
       '<div class="ps-section">' +
-      '<div class="ps-title">Этикетка</div>' +
-      '<div class="insp-2col">' +
+      '<div class="ps-title">Этикетка (Ш × В)</div>' +
+      '<select class="select" data-ps-label>' +
+      '<option value="custom">Свой размер</option>' +
+      M.LABEL_PRESETS.map(function (p) {
+        return '<option value="' + p.id + '">' + esc(p.name) + '</option>';
+      }).join('') +
+      '</select>' +
+      '<div class="insp-2col" style="margin-top:7px">' +
       field('Ширина', 'widthMm', 'мм', 'min="10" max="420" step="0.5"') +
       field('Высота', 'heightMm', 'мм', 'min="10" max="420" step="0.5"') +
       '</div>' +
+      '<div class="hint" style="margin-top:4px">Для термоэтикетки зазор добавляется к высоте страницы автоматически.</div>' +
       '</div>' +
 
       '<div class="ps-section ps-sheet-only">' +
@@ -122,8 +144,8 @@
       '<div class="hint" style="margin-top:4px">0 = автоматически по размеру листа.</div>' +
       '<button type="button" class="btn btn-soft" style="width:100%;margin-top:7px;height:28px" data-ps-action="auto">Авто (0 колонок / 0 строк)</button>' +
       '<div class="seg-mini" style="margin-top:6px">' +
-      '<button type="button" data-ps-action="rows" data-rows="2">2 ряда</button>' +
-      '<button type="button" data-ps-action="rows" data-rows="3">3 ряда</button>' +
+      '<button type="button" data-ps-action="rows" data-rows="2">2 ряда (A4)</button>' +
+      '<button type="button" data-ps-action="rows" data-rows="3">3 ряда (A4)</button>' +
       '<button type="button" data-ps-action="rows" data-rows="0">Авто</button>' +
       '</div>' +
       '</div>' +
@@ -174,6 +196,8 @@
     });
     var paper = body.querySelector('[data-ps-paper]');
     if (paper) paper.value = paperPresetFor(draft.sheet.paperWidthMm, draft.sheet.paperHeightMm);
+    var labelPreset = body.querySelector('[data-ps-label]');
+    if (labelPreset) labelPreset.value = labelPresetFor(draft.widthMm, draft.heightMm);
     var method = body.querySelector('[data-ps="printMethod"]');
     if (method) method.value = draft.printMethod || 'direct';
     body.dataset.mode = draft.printMode;
@@ -196,8 +220,14 @@
     var isSheet = draft.printMode === 'sheet';
     var labelW = U.clamp(U.number(draft.widthMm, 58), 1, 1000);
     var labelH = U.clamp(U.number(draft.heightMm, 40), 1, 1000);
-    var paperW = isSheet ? U.clamp(U.number(draft.sheet.paperWidthMm, 210), 1, 1000) : labelW;
-    var paperH = isSheet ? U.clamp(U.number(draft.sheet.paperHeightMm, 297), 1, 1000) : labelH;
+    var gapMm = U.clamp(U.number(draft.labelGapMm, 0), 0, 20);
+    var thermalInfo = isSheet ? null : SP.layout.thermalInfo(draft);
+    var paperW = isSheet
+      ? U.clamp(U.number(draft.sheet.paperWidthMm, 210), 1, 1000)
+      : thermalInfo.pageWidth;
+    var paperH = isSheet
+      ? U.clamp(U.number(draft.sheet.paperHeightMm, 297), 1, 1000)
+      : thermalInfo.pageHeight;
     var pad = 14;
     var scale = Math.min((cssW - pad * 2) / paperW, (cssH - pad * 2) / paperH);
     var ox = (cssW - paperW * scale) / 2;
@@ -218,19 +248,43 @@
     var warnings = [];
 
     if (!isSheet) {
-      ctx.fillStyle = '#e9effd';
-      ctx.fillRect(ox, oy, labelW * scale, labelH * scale);
-      ctx.strokeStyle = '#93aef1';
-      ctx.strokeRect(ox + 0.5, oy + 0.5, labelW * scale, labelH * scale);
-      if (labelW * scale > 60 && labelH * scale > 24) {
-        ctx.fillStyle = '#2f5bb7';
-        ctx.font = '600 12px "Segoe UI", Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(labelW + ' × ' + labelH + ' мм', ox + labelW * scale / 2, oy + labelH * scale / 2);
+      if (gapMm > 0) {
+        ctx.fillStyle = '#f0f3f7';
+        ctx.fillRect(ox, oy + labelH * scale, thermalInfo.contentWidth * scale, gapMm * scale);
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = '#c3ccd8';
+        ctx.strokeRect(ox + 0.5, oy + labelH * scale + 0.5, thermalInfo.contentWidth * scale, gapMm * scale);
+        ctx.restore();
       }
-      summary.push('Термо: одна этикетка на страницу');
-      summary.push('Страница = этикетка: <strong>' + labelW + ' × ' + labelH + ' мм</strong>');
+
+      for (var ci = 0; ci < thermalInfo.cols; ci++) {
+        var cx = ox + ci * (labelW + thermalInfo.gapX) * scale;
+        ctx.fillStyle = '#e9effd';
+        ctx.fillRect(cx, oy, labelW * scale, labelH * scale);
+        ctx.strokeStyle = '#93aef1';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(cx + 0.5, oy + 0.5, labelW * scale, labelH * scale);
+        if (labelW * scale > 42 && labelH * scale > 24) {
+          ctx.fillStyle = '#2f5bb7';
+          ctx.font = '600 11px "Segoe UI", Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(ci + 1), cx + labelW * scale / 2, oy + labelH * scale / 2);
+        }
+      }
+
+      summary.push('Страница: <strong>' + thermalInfo.pageWidth + ' × ' + thermalInfo.pageHeight + ' мм</strong>');
+      summary.push('В ряд: <strong>' + thermalInfo.cols + '</strong> × ' + labelW + ' мм, зазор ' +
+        thermalInfo.gapX + ' мм, шаг ' + (labelW + thermalInfo.gapX) + ' мм');
+      summary.push('Зазор по длине: ' + thermalInfo.gapY + ' мм');
+      if (thermalInfo.requestedCols > thermalInfo.autoCols) {
+        warnings.push('В рулон ' + thermalInfo.rollWidth + ' мм помещается ' + thermalInfo.autoCols +
+          ' в ряд; запрошено ' + thermalInfo.requestedCols + '. Ограничение драйвера/ширины рулона.');
+      }
+      if (thermalInfo.requestedCols === 1) {
+        summary.push('Подсказка: для 2/3 в ряд увеличьте «Колонок в ряд» и ширину рулона.');
+      }
     } else {
       var margins = {
         top: Math.max(0, U.number(draft.sheet.marginTop, 0)),
@@ -325,6 +379,9 @@
     var value = U.number(input.value, 0);
 
     if (path === 'widthMm' || path === 'heightMm') value = U.clamp(value, 10, 420);
+    else if (path === 'rollWidthMm') value = U.clamp(value, 20, 500);
+    else if (path === 'thermalCols') value = U.clamp(Math.round(value), 1, 10);
+    else if (path === 'thermalGapXMm') value = U.clamp(value, 0, 20);
     else if (path.indexOf('paper') >= 0) value = U.clamp(value, 50, 500);
     else if (path === 'sheet.cols' || path === 'sheet.rows' || path === 'sheet.skip') value = Math.max(0, Math.round(value));
     else if (path === 'labelGapMm') value = U.clamp(value, 0, 20);
@@ -341,6 +398,23 @@
     if (!preset || !preset.w) return;
     draft.sheet.paperWidthMm = preset.w;
     draft.sheet.paperHeightMm = preset.h;
+    refreshInputs();
+    renderPreview();
+  }
+
+  function onLabelPresetChange(event) {
+    var select = U.closest(event.target, '[data-ps-label]');
+    if (!select || select.value === 'custom') return;
+    var preset = M.LABEL_PRESETS.filter(function (p) { return p.id === select.value; })[0];
+    if (!preset) return;
+    draft.widthMm = preset.widthMm;
+    draft.heightMm = preset.heightMm;
+    if (draft.printMode !== 'sheet' && U.number(draft.labelGapMm, 0) === 0) {
+      draft.labelGapMm = 2;
+    }
+    if (draft.printMode !== 'sheet' && U.number(draft.thermalGapXMm, 0) === 0) {
+      draft.thermalGapXMm = 2;
+    }
     refreshInputs();
     renderPreview();
   }
@@ -373,7 +447,10 @@
     if (actionBtn.dataset.psAction === 'auto') {
       draft.sheet.cols = 0;
       draft.sheet.rows = 0;
+    } else if (actionBtn.dataset.psAction === 'thermal-cols') {
+      draft.thermalCols = U.clamp(Math.round(U.number(actionBtn.dataset.cols, 1)), 1, 10);
     } else if (actionBtn.dataset.psAction === 'rows') {
+      draft.printMode = 'sheet';
       draft.sheet.rows = Math.max(0, Math.round(U.number(actionBtn.dataset.rows, 0)));
     } else if (actionBtn.dataset.psAction === 'reset') {
       draft.sheet.marginTop = 5;
@@ -413,6 +490,9 @@
       template.printMode = draft.printMode === 'sheet' ? 'sheet' : 'thermal';
       template.printMethod = draft.printMethod === 'transfer' ? 'transfer' : 'direct';
       template.labelGapMm = U.clamp(U.number(draft.labelGapMm, 0), 0, 20);
+      template.rollWidthMm = U.clamp(U.number(draft.rollWidthMm, 104), 20, 500);
+      template.thermalCols = U.clamp(Math.round(U.number(draft.thermalCols, 1)), 1, 10);
+      template.thermalGapXMm = U.clamp(U.number(draft.thermalGapXMm, 2), 0, 20);
       template.sheet = sheet;
       template.offsets = {
         x: U.number(draft.offsets.x, 0),
@@ -434,6 +514,9 @@
       printMode: template.printMode || 'thermal',
       printMethod: template.printMethod === 'transfer' ? 'transfer' : 'direct',
       labelGapMm: U.number(template.labelGapMm, 0),
+      rollWidthMm: U.number(template.rollWidthMm, 104),
+      thermalCols: U.number(template.thermalCols, 1),
+      thermalGapXMm: U.number(template.thermalGapXMm, 2),
       sheet: Object.assign(M.defaultSheet(), template.sheet || {}),
       offsets: template.offsets || { x: 0, y: 0 }
     });
@@ -462,6 +545,9 @@
               printMode: template.printMode || 'thermal',
               printMethod: template.printMethod === 'transfer' ? 'transfer' : 'direct',
               labelGapMm: U.number(template.labelGapMm, 0),
+              rollWidthMm: U.number(template.rollWidthMm, 104),
+              thermalCols: U.number(template.thermalCols, 1),
+              thermalGapXMm: U.number(template.thermalGapXMm, 2),
               sheet: Object.assign(M.defaultSheet(), template.sheet || {}),
               offsets: template.offsets || { x: 0, y: 0 }
             });
@@ -489,6 +575,7 @@
     body.addEventListener('input', onInput);
     body.addEventListener('change', function (event) {
       onPaperChange(event);
+      onLabelPresetChange(event);
       onInput(event);
     });
     body.addEventListener('click', onClick);

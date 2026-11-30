@@ -118,6 +118,11 @@
     return '<div class="side-section">' +
       '<div class="side-title">Раскладка листа</div>' +
       '<div class="side-meta"><span>Сетка</span><strong id="sheet-grid-val">' + grid.cols + ' × ' + grid.rows + ' = ' + grid.perPage + '</strong></div>' +
+      '<div class="seg-mini" style="margin-top:6px">' +
+      '<button type="button" data-action="sheet-rows" data-rows="2">2 ряда</button>' +
+      '<button type="button" data-action="sheet-rows" data-rows="3">3 ряда</button>' +
+      '<button type="button" data-action="sheet-rows" data-rows="0">Авто</button>' +
+      '</div>' +
       '<div class="insp-2col" style="margin-top:7px">' +
       '<div><label class="mini-label">Колонок (0 авто)</label><input class="input compact" type="number" min="0" step="1" data-sheet-prop="cols" value="' + esc(s.cols) + '"></div>' +
       '<div><label class="mini-label">Строк (0 авто)</label><input class="input compact" type="number" min="0" step="1" data-sheet-prop="rows" value="' + esc(s.rows) + '"></div>' +
@@ -165,16 +170,28 @@
     if (!t) { sideEl.innerHTML = ''; return; }
     var labels = store.labelCount();
     var mode = t.printMode || 'thermal';
+    var gap = U.number(t.labelGapMm, 0);
+    var thermalInfo = SP.layout.thermalInfo(t);
+    var pageSize = mode === 'sheet'
+      ? t.sheet.paperWidthMm + ' × ' + t.sheet.paperHeightMm + ' мм'
+      : thermalInfo.pageWidth + ' × ' + thermalInfo.pageHeight + ' мм';
     var serialElement = (t.elements || []).filter(function (el) {
       return el.type === 'barcode' && el.serial && el.serial.enabled;
     })[0] || null;
 
     var html = '';
-    html += '<div class="side-section"><div class="side-title">Режим печати</div>' + modeCards(t) + '</div>';
+    html += '<div class="side-section"><div class="side-title">Режим печати</div>' + modeCards(t) +
+      '<div class="seg-mini" style="margin-top:6px">' +
+      '<button type="button" data-action="sheet-rows" data-rows="2" data-to-sheet="1">2 ряда (A4)</button>' +
+      '<button type="button" data-action="sheet-rows" data-rows="3" data-to-sheet="1">3 ряда (A4)</button>' +
+      '</div>' +
+      '<div class="hint" style="margin-top:5px">2/3 ряда — это раскладка на листе A4. Для термо-рулона одна этикетка на страницу.</div>' +
+      '</div>';
     html += '<div class="side-section"><div class="side-title">Принтер</div>' + printerSection() + '</div>';
     html += '<div class="side-section">' +
       '<div class="side-title">Параметры</div>' +
       '<div class="side-meta"><span>Этикетка</span><strong>' + t.widthMm + ' × ' + t.heightMm + ' мм</strong></div>' +
+      '<div class="side-meta"><span>Страница</span><strong>' + pageSize + '</strong></div>' +
       '<div class="side-meta"><span>Печать</span><strong>' + (mode === 'sheet' ? 'лист A4' : 'термо, по одной') + '</strong></div>' +
       '<div class="side-meta"><span>Копий задания</span>' +
       '<input class="input compact" style="width:70px;height:26px;text-align:right" type="number" min="1" max="2000" step="1" data-global-copies value="' + store.globalCopies() + '">' +
@@ -199,11 +216,25 @@
         '<option value="direct"' + (t.printMethod !== 'transfer' ? ' selected' : '') + '>Термопечать (прямая)</option>' +
         '<option value="transfer"' + (t.printMethod === 'transfer' ? ' selected' : '') + '>Термотрансфер</option>' +
         '</select>' +
-        '<div class="side-meta" style="margin-top:7px"><span>Зазор между этикетками</span>' +
-        '<input class="input compact" style="width:70px;height:26px;text-align:right" type="number" min="0" max="20" step="0.5" data-label-gap value="' + U.number(t.labelGapMm, 0) + '">' +
+        '<div class="seg-mini" style="margin-top:6px">' +
+        '<button type="button" data-action="thermal-cols" data-cols="1" class="' + (thermalInfo.cols === 1 ? 'is-active' : '') + '">1 в ряд</button>' +
+        '<button type="button" data-action="thermal-cols" data-cols="2" class="' + (thermalInfo.cols === 2 ? 'is-active' : '') + '">2 в ряд</button>' +
+        '<button type="button" data-action="thermal-cols" data-cols="3" class="' + (thermalInfo.cols === 3 ? 'is-active' : '') + '">3 в ряд</button>' +
         '</div>' +
-        '<div class="hint" style="margin-top:4px">Метод печати и зазор должны совпадать с настройками драйвера. Если драйвер уже учитывает зазор, оставьте 0.</div>' +
+        '<div class="insp-2col" style="margin-top:7px">' +
+        '<div><label class="mini-label">Ширина рулона</label><input class="input compact" type="number" min="20" max="500" step="0.5" data-thermal-roll value="' + thermalInfo.rollWidth + '"></div>' +
+        '<div><label class="mini-label">Колонок в ряд</label><input class="input compact" type="number" min="1" max="10" step="1" data-thermal-cols-input value="' + thermalInfo.requestedCols + '"></div>' +
+        '<div><label class="mini-label">Зазор по ширине</label><input class="input compact" type="number" min="0" max="20" step="0.5" data-thermal-gap-x value="' + thermalInfo.gapX + '"></div>' +
+        '<div><label class="mini-label">Зазор по длине</label><input class="input compact" type="number" min="0" max="20" step="0.5" data-label-gap value="' + gap + '"></div>' +
+        '</div>' +
+        '<div class="hint" style="margin-top:5px">В рулон ' + thermalInfo.rollWidth + ' мм помещается <b>' + thermalInfo.autoCols +
+        '</b> в ряд. Шаг: ' + (t.widthMm + thermalInfo.gapX) + ' мм.' +
+        (thermalInfo.requestedCols > thermalInfo.autoCols
+          ? ' <span style="color:#b23a2c">Запрошено ' + thermalInfo.requestedCols + ' — не помещается.</span>'
+          : '') +
+        '</div>' +
         '<button type="button" class="btn btn-ghost" style="width:100%;margin-top:6px;height:27px;font-size:11.5px" data-action="printer-properties">Настройки драйвера…</button>' +
+        '<div class="hint" style="margin-top:4px">Метод печати и зазоры должны совпадать с драйвером.</div>' +
         '</div>';
     }
 
@@ -378,6 +409,29 @@
       openPrintCheck();
     } else if (action === 'page-setup') {
       if (SP.pageSetup) SP.pageSetup.open();
+    } else if (action === 'thermal-cols') {
+      var cols = U.clamp(Math.round(U.number(actionEl.dataset.cols, 1)), 1, 10);
+      sideMuted = true;
+      try {
+        store.mutate(function (tpl) { tpl.thermalCols = cols; });
+      } finally {
+        sideMuted = false;
+      }
+      renderSide();
+      renderPreview();
+    } else if (action === 'sheet-rows') {
+      var rows = Math.max(0, Math.round(U.number(actionEl.dataset.rows, 0)));
+      sideMuted = true;
+      try {
+        store.mutate(function (tpl) {
+          if (actionEl.dataset.toSheet) tpl.printMode = 'sheet';
+          tpl.sheet.rows = rows;
+        });
+      } finally {
+        sideMuted = false;
+      }
+      renderSide();
+      renderPreview();
     } else if (action === 'offset') {
       var axis = actionEl.dataset.axis;
       var delta = Number(actionEl.dataset.delta);
@@ -414,6 +468,24 @@
         sideMuted = false;
       }
       schedulePreview();
+      return;
+    }
+
+    if (select.dataset && ('thermalColsInput' in select.dataset || 'thermalRoll' in select.dataset || 'thermalGapX' in select.dataset)) {
+      var patch = {};
+      if ('thermalColsInput' in select.dataset) patch.thermalCols = U.clamp(Math.round(U.number(select.value, 1)), 1, 10);
+      if ('thermalRoll' in select.dataset) patch.rollWidthMm = U.clamp(U.number(select.value, 104), 20, 500);
+      if ('thermalGapX' in select.dataset) patch.thermalGapXMm = U.clamp(U.number(select.value, 2), 0, 20);
+      sideMuted = true;
+      try {
+        store.mutate(function (tpl) {
+          Object.keys(patch).forEach(function (key) { tpl[key] = patch[key]; });
+        });
+      } finally {
+        sideMuted = false;
+      }
+      renderSide();
+      renderPreview();
     }
   }
 
@@ -549,15 +621,17 @@
     var name = store.state.lastPrinter || '';
     var printer = (store.state.printers || []).filter(function (p) { return p.name === name; })[0] || null;
     var mode = t.printMode || 'thermal';
-    var gap = U.number(t.labelGapMm, 0);
+    var thermalInfo = SP.layout.thermalInfo(t);
+    var gap = thermalInfo.gapY;
     var pageText = mode === 'sheet'
       ? t.sheet.paperWidthMm + ' × ' + t.sheet.paperHeightMm + ' мм (лист)'
-      : t.widthMm + ' × ' + (t.heightMm + gap) + ' мм (этикетка' + (gap ? ' + зазор ' + gap : '') + ')';
+      : thermalInfo.pageWidth + ' × ' + thermalInfo.pageHeight + ' мм (этикетка ' +
+        t.widthMm + ' × ' + t.heightMm + ', зазор ' + gap + ')';
     var grid = mode === 'sheet' ? SP.layout.summary(t, t.sheet) : '';
     var copies = store.labelCount();
     var driverHint = mode === 'sheet'
       ? 'A4, поля 0, масштаб 100%'
-      : t.widthMm + ' × ' + t.heightMm + ' мм, поля 0, масштаб 100%';
+      : thermalInfo.pageWidth + ' × ' + thermalInfo.pageHeight + ' мм, поля 0, масштаб 100%';
 
     var body = '<div class="modal-message">' +
       '<div class="check-grid">' +
@@ -566,6 +640,10 @@
       checkRow('ok', 'Режим', mode === 'sheet' ? 'Лист A4' : 'Термо (рулон)') +
       (mode !== 'sheet' ? checkRow('ok', 'Метод', t.printMethod === 'transfer' ? 'Термотрансфер' : 'Термопечать') : '') +
       checkRow('ok', 'Страница', esc(pageText)) +
+      (mode !== 'sheet'
+        ? checkRow(thermalInfo.cols === thermalInfo.requestedCols ? 'ok' : 'bad', 'В ряд',
+          thermalInfo.cols + ' из ' + thermalInfo.requestedCols + ' (рулон ' + thermalInfo.rollWidth + ' мм)')
+        : '') +
       (mode !== 'sheet' ? checkRow('ok', 'Зазор', gap + ' мм') : '') +
       (grid ? checkRow('ok', 'Раскладка', esc(grid)) : '') +
       checkRow(copies > 0 ? 'ok' : 'info', 'В таблице', copies + ' ' + plural(copies, ['этикетка', 'этикетки', 'этикеток'])) +

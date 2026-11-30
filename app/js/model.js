@@ -303,7 +303,12 @@
       sheet: Object.assign(defaultSheet(), preset && preset.sheet ? preset.sheet : {}),
       offsets: { x: 0, y: 0 },
       printMethod: 'direct',
-      labelGapMm: 0,
+      labelGapMm: opts.labelGapMm != null
+        ? U.clamp(U.number(opts.labelGapMm, 0), 0, 20)
+        : (preset && preset.id === '50x30' ? 2 : 0),
+      rollWidthMm: 104,
+      thermalCols: 1,
+      thermalGapXMm: 2,
       printMode: (preset && preset.mode) || 'thermal',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
@@ -326,6 +331,9 @@
       offsets: Object.assign({ x: 0, y: 0 }, t.offsets || {}),
       printMethod: t.printMethod === 'transfer' ? 'transfer' : 'direct',
       labelGapMm: U.clamp(U.number(t.labelGapMm, 0), 0, 20),
+      rollWidthMm: U.clamp(U.number(t.rollWidthMm, 104), 20, 500),
+      thermalCols: U.clamp(Math.round(U.number(t.thermalCols, 1)), 1, 10),
+      thermalGapXMm: U.clamp(U.number(t.thermalGapXMm, 2), 0, 20),
       printMode: t.printMode === 'sheet' ? 'sheet' : 'thermal',
       createdAt: t.createdAt || new Date().toISOString(),
       updatedAt: t.updatedAt || new Date().toISOString()

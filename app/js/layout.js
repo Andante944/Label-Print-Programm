@@ -47,16 +47,58 @@
     };
   };
 
+  L.thermalInfo = function (template, gapMm) {
+    var colsRequested = U.clamp(Math.round(U.number(template.thermalCols, 1)), 1, 10);
+    var gapX = Math.max(0, U.number(template.thermalGapXMm, 0));
+    var gapY = Math.max(0, U.number(gapMm == null ? template.labelGapMm : gapMm, 0));
+    var rollWidth = U.clamp(U.number(template.rollWidthMm, 104), 20, 500);
+    var width = U.number(template.widthMm, 58);
+    var height = U.number(template.heightMm, 40);
+    var autoCols = Math.max(1, Math.floor((rollWidth + gapX) / (width + gapX)));
+    var cols = Math.min(colsRequested, autoCols);
+    var pageWidth = cols > 1 ? rollWidth : width;
+    return {
+      requestedCols: colsRequested,
+      autoCols: autoCols,
+      cols: cols,
+      gapX: gapX,
+      gapY: gapY,
+      rollWidth: rollWidth,
+      pageWidth: pageWidth,
+      pageHeight: height + gapY,
+      labelWidth: width,
+      labelHeight: height,
+      contentWidth: cols * width + Math.max(0, cols - 1) * gapX
+    };
+  };
+
   L.thermalPages = function (template, values, offsets, gapMm) {
     var off = offsets || { x: 0, y: 0 };
-    var gap = Math.max(0, U.number(gapMm, 0));
-    return (values || []).map(function (vals) {
-      return {
-        widthMm: template.widthMm,
-        heightMm: template.heightMm + gap,
-        items: [{ x: U.number(off.x, 0), y: U.number(off.y, 0), values: vals }]
-      };
+    var info = L.thermalInfo(template, gapMm);
+    var pages = [];
+    var page = null;
+
+    (values || []).forEach(function (vals, index) {
+      var col = index % info.cols;
+      if (col === 0) {
+        page = {
+          widthMm: info.pageWidth,
+          heightMm: info.pageHeight,
+          items: []
+        };
+        pages.push(page);
+      }
+      page.items.push({
+        x: U.number(off.x, 0) + col * (info.labelWidth + info.gapX),
+        y: U.number(off.y, 0),
+        values: vals
+      });
     });
+
+    if (!values || !values.length) {
+      pages = [{ widthMm: info.pageWidth, heightMm: info.pageHeight, items: [] }];
+    }
+    return pages;
   };
 
   L.sheetPages = function (template, values, sheet, offsets) {

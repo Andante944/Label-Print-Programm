@@ -595,15 +595,17 @@
     var sheet = Object.assign({}, t.sheet);
     var printMode = mode || t.printMode || 'thermal';
     var printerName = state.lastPrinter || '';
+    var thermalInfo = SP.layout.thermalInfo(t);
+    var pageSizeMm = printMode === 'sheet'
+      ? { width: sheet.paperWidthMm, height: sheet.paperHeightMm }
+      : { width: thermalInfo.pageWidth, height: thermalInfo.pageHeight };
     var job = {
       mode: printMode,
       template: U.clone(t),
       values: labels,
       sheet: sheet,
       offsets: { x: U.number(t.offsets.x, 0), y: U.number(t.offsets.y, 0) },
-      pageSizeMm: printMode === 'sheet'
-        ? { width: sheet.paperWidthMm, height: sheet.paperHeightMm }
-        : { width: t.widthMm, height: t.heightMm + U.number(t.labelGapMm, 0) },
+      pageSizeMm: pageSizeMm,
       printer: { deviceName: printerName },
       labelCount: labels.length,
       createdAt: new Date().toISOString()

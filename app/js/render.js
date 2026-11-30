@@ -1,0 +1,300 @@
+/* StickerPrint — рендер элементов шаблона в DOM (экран и печать) */
+(function (global) {
+  'use strict';
+
+  var SP = global.SP = global.SP || {};
+  var U = SP.util;
+  var M = SP.model;
+
+  var R = {};
+
+  function unitFactory(mode, scale) {
+    if (mode === 'print') {
+      return {
+        len: function (mm) { return Number(mm) + 'mm'; },
+        font: function (pt) { return (pt * 25.4 / 72) + 'mm'; },
+        border: function (mm) { return Math.max(0, Number(mm)) + 'mm'; }
+      };
+    }
+    var s = scale || 1;
+    return {
+      len: function (mm) { return (Number(mm) * U.PX_PER_MM * s) + 'px'; },
+      font: function (pt) { return (pt * 96 / 72 * s) + 'px'; },
+      border: function (mm) { return Math.max(0, Number(mm) * U.PX_PER_MM * s) + 'px'; }
+    };
+  }
+
+  function applyBase(node, el, units) {
+    node.style.left = units.len(el.x);
+    node.style.top = units.len(el.y);
+    node.style.width = units.len(el.w);
+    node.style.height = units.len(el.h);
+    node.style.opacity = String(el.opacity == null ? 1 : el.opacity);
+    if (el.rotation) node.style.transform = 'rotate(' + el.rotation + 'deg)';
+    node.style.transformOrigin = 'center center';
+    node.dataset.elId = el.id;
+  }
+
+  function svgFromMarkup(markup) {
+    var box = document.createElement('div');
+    box.innerHTML = markup;
+    return box.querySelector('svg');
+  }
+
+  R.qrSvg = function (value, ecc, foreground, background) {
+    if (typeof global.qrcode !== 'function') {
+      throw new Error('Библиотека QR не загружена');
+    }
+    var qr = global.qrcode(0, ecc || 'M');
+    qr.addData(String(value == null || value === '' ? ' ' : value));
+    qr.make();
+    var svg = svgFromMarkup(qr.createSvgTag({ cellSize: 1, margin: 2, scalable: true }));
+    if (!svg) throw new Error('Не удалось построить QR');
+    svg.setAttribute('width', '100%');
+    svg.setAttribute('height', '100%');
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svg.style.display = 'block';
+    var path = svg.querySelector('path');
+    if (path) path.setAttribute('fill', foreground || '#000000');
+    var rect = svg.querySelector('rect');
+    if (rect) rect.setAttribute('fill', background || '#ffffff');
+    return svg;
+  };
+
+  R.barcodeSvg = function (value, symbology) {
+    if (typeof global.JsBarcode !== 'function') {
+      throw new Error('Библиотека штрихкодов не загружена');
+    }
+    var text = String(value == null ? '' : value).trim();
+    if (!text) throw new Error('Пустое значение');
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    try {
+      global.JsBarcode(svg, text, {
+        format: symbology || 'CODE128',
+        width: 2,
+        height: 80,
+        displayValue: false,
+        margin: 0,
+        background: 'transparent',
+        lineColor: '#000000'
+      });
+    } catch (err) {
+      var hints = {
+        EAN13: 'для EAN-13 нужно 12 или 13 цифр',
+        UPC: 'для UPC-A нужно 11 или 12 цифр',
+        CODE39: 'для Code 39 допустимы цифры, латиница и символы - . $ / + %',
+        CODE128: 'для Code 128 нужны латинские символы и цифры без спецзнаков'
+      };
+      throw new Error(hints[symbology] || 'значение не подходит для выбранного формата');
+    }
+    svg.setAttribute('width', '100%');
+    svg.setAttribute('height', '100%');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.style.display = 'block';
+    return svg;
+  };
+
+  function textNode(el, values, units) {
+    var node = document.createElement('div');
+    var text = M.resolve(el.text, values);
+    node.textContent = text;
+    node.style.display = 'flex';
+    node.style.flexDirection = 'column';
+    node.style.justifyContent = el.valign === 'top' ? 'flex-start' : (el.valign === 'bottom' ? 'flex-end' : 'center');
+    node.style.alignItems = el.align === 'center' ? 'center' : (el.align === 'right' ? 'flex-end' : 'flex-start');
+    node.style.textAlign = el.align || 'left';
+    node.style.fontFamily = '"' + (el.fontFamily || 'Arial') + '", Arial, sans-serif';
+    node.style.fontSize = units.font(el.fontSizePt || 10);
+    node.style.fontWeight = el.bold ? '700' : '400';
+    node.style.fontStyle = el.italic ? 'italic' : 'normal';
+    node.style.textDecoration = el.underline ? 'underline' : 'none';
+    node.style.textTransform = el.uppercase ? 'uppercase' : 'none';
+    node.style.color = el.color || '#111111';
+    node.style.lineHeight = String(el.lineHeight || 1.12);
+    node.style.letterSpacing = units.font(el.letterSpacingPt || 0);
+    node.style.whiteSpace = el.wrap === false ? 'nowrap' : 'pre-wrap';
+    node.style.overflow = 'hidden';
+    node.style.wordBreak = 'break-word';
+    node.style.background = 'transparent';
+    return node;
+  }
+
+  function barcodeNode(el, values, units, opts) {
+    var node = document.createElement('div');
+    node.style.display = 'flex';
+    node.style.flexDirection = 'column';
+    node.style.alignItems = 'stretch';
+    node.style.justifyContent = 'center';
+    node.style.background = el.background && el.background !== 'transparent' ? el.background : 'transparent';
+
+    var host = document.createElement('div');
+    host.style.flex = '1 1 auto';
+    host.style.minHeight = '0';
+    host.style.position = 'relative';
+    host.style.overflow = 'hidden';
+
+    var value = M.resolve(el.value, values);
+    try {
+      var svg = R.barcodeSvg(value, el.symbology);
+      svg.querySelectorAll('rect, path').forEach(function (shape) {
+        if (shape.getAttribute('fill') !== 'transparent') shape.setAttribute('fill', el.lineColor || '#000000');
+      });
+      host.appendChild(svg);
+    } catch (err) {
+      var placeholder = document.createElement('div');
+      placeholder.style.width = '100%';
+      placeholder.style.height = '100%';
+      placeholder.style.border = '1px dashed ' + (opts.mode === 'print' ? '#999' : '#d08b8b');
+      placeholder.style.boxSizing = 'border-box';
+      placeholder.style.display = 'flex';
+      placeholder.style.alignItems = 'center';
+      placeholder.style.justifyContent = 'center';
+      placeholder.style.fontSize = units.font(5);
+      placeholder.style.color = '#b04a4a';
+      placeholder.style.overflow = 'hidden';
+      placeholder.style.textAlign = 'center';
+      placeholder.style.fontFamily = 'Arial, sans-serif';
+      if (opts.mode !== 'print') {
+        placeholder.textContent = !value ? 'нет данных' : 'ошибка: ' + err.message;
+      }
+      host.appendChild(placeholder);
+    }
+    node.appendChild(host);
+
+    if (el.showText) {
+      var caption = document.createElement('div');
+      caption.textContent = value;
+      caption.style.flex = '0 0 auto';
+      caption.style.fontSize = units.font(el.textSizePt || 6);
+      caption.style.fontFamily = 'Arial, sans-serif';
+      caption.style.lineHeight = '1.15';
+      caption.style.textAlign = 'center';
+      caption.style.whiteSpace = 'nowrap';
+      caption.style.overflow = 'hidden';
+      caption.style.color = el.lineColor || '#000000';
+      caption.style.marginTop = units.len(0.25);
+      node.appendChild(caption);
+    }
+    return node;
+  }
+
+  function qrNode(el, values, units) {
+    var node = document.createElement('div');
+    node.style.background = el.background || '#ffffff';
+    var value = M.resolve(el.value, values);
+    try {
+      node.appendChild(R.qrSvg(value, el.ecc, el.foreground, el.background));
+    } catch (err) {
+      var placeholder = document.createElement('div');
+      placeholder.style.width = '100%';
+      placeholder.style.height = '100%';
+      placeholder.style.border = '1px dashed #d08b8b';
+      placeholder.style.boxSizing = 'border-box';
+      placeholder.style.display = 'flex';
+      placeholder.style.alignItems = 'center';
+      placeholder.style.justifyContent = 'center';
+      placeholder.style.fontSize = units.font(5);
+      placeholder.style.color = '#b04a4a';
+      placeholder.style.textAlign = 'center';
+      placeholder.textContent = 'QR: ' + err.message;
+      node.appendChild(placeholder);
+    }
+    return node;
+  }
+
+  function imageNode(el, units, opts) {
+    var node = document.createElement('div');
+    node.style.overflow = 'hidden';
+    if (!el.src) {
+      if (opts.mode !== 'print') {
+        node.style.border = '1px dashed #9aa3ad';
+        node.style.boxSizing = 'border-box';
+        node.style.display = 'flex';
+        node.style.alignItems = 'center';
+        node.style.justifyContent = 'center';
+        node.style.color = '#7b848e';
+        node.style.fontSize = units.font(6);
+        node.style.background = 'rgba(0,0,0,0.02)';
+        node.textContent = 'Логотип';
+      }
+      return node;
+    }
+    var img = document.createElement('img');
+    img.src = el.src;
+    img.draggable = false;
+    img.style.width = '100%';
+    img.style.height = '100%';
+    img.style.objectFit = el.fit || 'contain';
+    img.style.display = 'block';
+    node.appendChild(img);
+    return node;
+  }
+
+  function shapeNode(el, units) {
+    var node = document.createElement('div');
+    node.style.boxSizing = 'border-box';
+    node.style.background = el.fill && el.fill !== 'transparent' ? el.fill : 'transparent';
+    node.style.borderStyle = 'solid';
+    node.style.borderColor = el.stroke || '#111111';
+    node.style.borderWidth = units.border(el.strokeWidthMm || 0);
+    node.style.borderRadius = el.type === 'ellipse' ? '50%' : units.len(el.radiusMm || 0);
+    return node;
+  }
+
+  function lineNode(el, units) {
+    var node = document.createElement('div');
+    node.style.background = el.color || '#111111';
+    return node;
+  }
+
+  R.elementNode = function (el, template, values, opts) {
+    var o = opts || {};
+    var units = unitFactory(o.mode === 'print' ? 'print' : 'screen', o.scale || 1);
+    var node;
+    switch (el.type) {
+      case 'barcode': node = barcodeNode(el, values, units, o); break;
+      case 'qr': node = qrNode(el, values, units); break;
+      case 'image': node = imageNode(el, units, o); break;
+      case 'rect':
+      case 'ellipse': node = shapeNode(el, units); break;
+      case 'line': node = lineNode(el, units); break;
+      default: node = textNode(el, values, units);
+    }
+    node.classList.add('sp-el', 'sp-el-' + el.type);
+    applyBase(node, el, units);
+    if (el.type === 'line' && el.rotation === 90 || el.type === 'line' && el.rotation === 270) {
+      node.style.transformOrigin = 'center center';
+    }
+    return node;
+  };
+
+  R.labelNode = function (template, values, opts) {
+    var o = opts || {};
+    var units = unitFactory(o.mode === 'print' ? 'print' : 'screen', o.scale || 1);
+    var node = document.createElement('div');
+    node.className = 'sp-label';
+    node.style.position = 'relative';
+    node.style.width = units.len(template.widthMm);
+    node.style.height = units.len(template.heightMm);
+    node.style.background = template.background || '#ffffff';
+    node.style.overflow = 'hidden';
+    node.style.boxSizing = 'border-box';
+
+    template.elements.forEach(function (el) {
+      if (el.hidden) return;
+      node.appendChild(R.elementNode(el, template, values, o));
+    });
+    return node;
+  };
+
+  R.renderLabelInto = function (container, template, values, opts) {
+    container.innerHTML = '';
+    var node = R.labelNode(template, values, opts);
+    container.appendChild(node);
+    return node;
+  };
+
+  R.units = unitFactory;
+
+  SP.render = R;
+})(window);

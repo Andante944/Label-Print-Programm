@@ -1,0 +1,727 @@
+/* StickerPrint — инспектор свойств (шаблон / элемент) */
+(function (global) {
+  'use strict';
+
+  var SP = global.SP = global.SP || {};
+  var U = SP.util;
+  var M = SP.model;
+  var store = SP.store;
+  var ui = SP.ui;
+
+  var panel = null;
+  var muted = false;
+  var pendingFocus = null;
+
+  function esc(value) { return U.escapeHtml(value); }
+
+  function options(list, selected) {
+    return list.map(function (item) {
+      var value = typeof item === 'string' ? item : item.value;
+      var label = typeof item === 'string' ? item : item.label;
+      return '<option value="' + esc(value) + '"' + (String(value) === String(selected) ? ' selected' : '') + '>' + esc(label) + '</option>';
+    }).join('');
+  }
+
+  function fieldFormatOptions(selected) {
+    return options([
+      { value: 'text', label: 'Текст' },
+      { value: 'number', label: 'Число' },
+      { value: 'price', label: 'Цена' },
+      { value: 'date', label: 'Дата' }
+    ], selected);
+  }
+
+  function section(title, body, extra) {
+    return '<div class="insp-section"><div class="insp-head"><h3>' + esc(title) + '</h3>' + (extra || '') + '</div>' + body + '</div>';
+  }
+
+  function row(label, control) {
+    return '<div class="insp-row"><label>' + esc(label) + '</label>' + control + '</div>';
+  }
+
+  function num(label, scope, prop, value, step, unit, extra) {
+    return '<div class="insp-row"><label>' + esc(label) + '</label>' +
+      '<div class="unit-input"><input class="input" type="number" step="' + (step || 0.5) + '" value="' + esc(value) + '" ' +
+      'data-scope="' + scope + '" data-prop="' + prop + '" data-type="number" ' + (extra || '') + '>' +
+      (unit ? '<span class="unit">' + esc(unit) + '</span>' : '') + '</div></div>';
+  }
+
+  function numBox(label, scope, prop, value, step, unit, extra) {
+    return '<div><label class="mini-label">' + esc(label) + '</label>' +
+      '<div class="unit-input"><input class="input compact" type="number" step="' + (step || 0.5) + '" value="' + esc(value) + '" ' +
+      'data-scope="' + scope + '" data-prop="' + prop + '" data-type="number" ' + (extra || '') + '>' +
+      (unit ? '<span class="unit">' + esc(unit) + '</span>' : '') + '</div></div>';
+  }
+
+  function colorRow(label, scope, prop, value) {
+    return '<div class="insp-row"><label>' + esc(label) + '</label>' +
+      '<div class="color-row"><input type="color" value="' + esc(value || '#000000') + '" data-scope="' + scope + '" data-prop="' + prop + '" data-type="color">' +
+      '<input class="input" value="' + esc(value || '#000000') + '" data-scope="' + scope + '" data-prop="' + prop + '" data-type="color-text" spellcheck="false"></div></div>';
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Шаблон                                                              */
+  /* ------------------------------------------------------------------ */
+
+  function templatePanel(t) {
+    var presetOptions = M.LABEL_PRESETS.map(function (p) {
+      return '<option value="' + p.id + '"' + (p.widthMm === t.widthMm && p.heightMm === t.heightMm ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+    }).join('');
+
+    var fieldsHtml = t.fields.map(function (f) {
+      return '<div class="field-row">' +
+        '<div class="field-main">' +
+        '<input class="input" style="height:27px" data-scope="field" data-key="' + esc(f.key) + '" data-prop="label" value="' + esc(f.label) + '">' +
+        '<div class="field-sub"><span class="badge">{{' + esc(f.key) + '}}</span>' +
+        '<select class="select" style="height:24px;width:auto;padding:0 20px 0 5px;font-size:11px" data-scope="field" data-key="' + esc(f.key) + '" data-prop="format">' + fieldFormatOptions(f.format) + '</select>' +
+        '<input class="input" style="height:24px;width:64px;font-size:11px" data-scope="field" data-key="' + esc(f.key) + '" data-prop="suffix" value="' + esc(f.suffix || '') + '" placeholder="суффикс">' +
+        '</div></div>' +
+        '<button type="button" class="icon-btn" data-action="remove-field" data-key="' + esc(f.key) + '" title="Удалить поле">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/></svg></button>' +
+        '</div>';
+    }).join('');
+
+    var chips = t.fields.map(function (f) {
+      return '<button type="button" class="chip" data-action="insert-field" data-key="' + esc(f.key) + '">{{' + esc(f.key) + '}}</button>';
+    }).join('');
+
+    var counter = t.counter;
+    var sheet = t.sheet;
+    var gridInfo = SP.layout.summary(t, sheet);
+
+    var html = '';
+    html += section('Шаблон',
+      row('Название', '<input class="input" data-scope="template" data-prop="name" value="' + esc(t.name) + '" maxlength="80">') +
+      '<div class="insp-row"><label>Размер</label><div class="select-wrap"><select class="select" data-action="preset">' +
+      presetOptions + '</select></div></div>' +
+      '<div class="insp-2col" style="margin-bottom:7px">' +
+      numBox('Ширина', 'template', 'widthMm', t.widthMm, 0.5, 'мм', 'min="10" max="420"') +
+      numBox('Высота', 'template', 'heightMm', t.heightMm, 0.5, 'мм', 'min="10" max="420"') +
+      '</div>' +
+      colorRow('Фон', 'template', 'background', t.background) +
+      '<div class="insp-actions" style="margin-top:9px">' +
+      '<button type="button" class="btn btn-soft" data-action="duplicate-template">Дублировать</button>' +
+      '<button type="button" class="btn btn-soft" data-action="export-template">Экспорт</button>' +
+      '<button type="button" class="btn btn-danger" data-action="delete-template">Удалить</button>' +
+      '</div>'
+    );
+
+    html += section('Поля данных',
+      '<div id="fields-list">' + (fieldsHtml || '<div class="hint">Добавьте поля, чтобы заполнять их в таблице данных.</div>') + '</div>' +
+      '<button type="button" class="btn btn-soft" style="width:100%;margin-top:6px" data-action="add-field">+ Поле</button>' +
+      '<div class="hint">Подставляйте поля в текст как <code>{{name}}</code>. Клик по чипу вставит поле в текст выбранного элемента:</div>' +
+      '<div class="chip-row">' + chips + '</div>'
+    );
+
+    html += section('Счётчик',
+      '<div class="insp-2col" style="margin-bottom:7px">' +
+      numBox('Начало', 'template', 'counter.start', counter.start, 1, '', 'min="0"') +
+      numBox('Шаг', 'template', 'counter.step', counter.step, 1, '', 'min="0"') +
+      '</div>' +
+      row('Дополнять', '<div class="unit-input"><input class="input" type="number" min="0" max="12" step="1" value="' + esc(counter.pad) + '" data-scope="template" data-prop="counter.pad" data-type="number"><span class="unit">цифр</span></div>') +
+      '<div class="insp-2col" style="margin-bottom:7px">' +
+      '<div><label class="mini-label">Префикс</label><input class="input compact" data-scope="template" data-prop="counter.prefix" value="' + esc(counter.prefix || '') + '" placeholder="№"></div>' +
+      '<div><label class="mini-label">Суффикс</label><input class="input compact" data-scope="template" data-prop="counter.suffix" value="' + esc(counter.suffix || '') + '"></div>' +
+      '</div>' +
+      '<div class="hint">В тексте используйте <code>{{counter}}</code>. Значение увеличивается на шаг для каждой копии.</div>'
+    );
+
+    if (t.printMode === 'sheet') {
+      html += section('Лист A4',
+        '<div class="insp-2col" style="margin-bottom:7px">' +
+        numBox('Бумага, Ш', 'sheet', 'paperWidthMm', sheet.paperWidthMm, 1, 'мм', 'min="50" max="500"') +
+        numBox('Бумага, В', 'sheet', 'paperHeightMm', sheet.paperHeightMm, 1, 'мм', 'min="50" max="500"') +
+        '</div>' +
+        '<div class="insp-2col" style="margin-bottom:7px">' +
+        numBox('Поле верх', 'sheet', 'marginTop', sheet.marginTop, 0.5, 'мм', 'min="0"') +
+        numBox('Поле низ', 'sheet', 'marginBottom', sheet.marginBottom, 0.5, 'мм', 'min="0"') +
+        numBox('Поле лево', 'sheet', 'marginLeft', sheet.marginLeft, 0.5, 'мм', 'min="0"') +
+        numBox('Поле право', 'sheet', 'marginRight', sheet.marginRight, 0.5, 'мм', 'min="0"') +
+        '</div>' +
+        '<div class="insp-2col" style="margin-bottom:7px">' +
+        numBox('Зазор X', 'sheet', 'gapX', sheet.gapX, 0.5, 'мм', 'min="0"') +
+        numBox('Зазор Y', 'sheet', 'gapY', sheet.gapY, 0.5, 'мм', 'min="0"') +
+        numBox('Колонок', 'sheet', 'cols', sheet.cols, 1, '', 'min="0"') +
+        numBox('Пропуск', 'sheet', 'skip', sheet.skip, 1, '', 'min="0"') +
+        '</div>' +
+        '<div class="hint">Расчёт: <strong>' + esc(gridInfo) + '</strong>. «Колонок» = 0 — автоматически. «Пропуск» — сколько ячеек пропустить на первом листе.</div>'
+      );
+    }
+
+    html += section('Печать',
+      '<div class="insp-row"><label>Режим</label><div class="seg-mini">' +
+      '<button type="button" data-action="set-mode" data-mode="thermal" class="' + (t.printMode !== 'sheet' ? 'is-active' : '') + '">Термо</button>' +
+      '<button type="button" data-action="set-mode" data-mode="sheet" class="' + (t.printMode === 'sheet' ? 'is-active' : '') + '">Лист A4</button>' +
+      '</div></div>' +
+      '<div class="insp-2col" style="margin-bottom:0">' +
+      '<div><label class="mini-label">Смещение X</label><div class="nudge">' +
+      '<button type="button" data-action="offset" data-axis="x" data-delta="-0.5">−</button>' +
+      '<input class="input compact" type="number" step="0.1" data-scope="offsets" data-prop="x" data-type="number" value="' + esc(t.offsets.x) + '">' +
+      '<button type="button" data-action="offset" data-axis="x" data-delta="0.5">+</button>' +
+      '</div></div>' +
+      '<div><label class="mini-label">Смещение Y</label><div class="nudge">' +
+      '<button type="button" data-action="offset" data-axis="y" data-delta="-0.5">−</button>' +
+      '<input class="input compact" type="number" step="0.1" data-scope="offsets" data-prop="y" data-type="number" value="' + esc(t.offsets.y) + '">' +
+      '<button type="button" data-action="offset" data-axis="y" data-delta="0.5">+</button>' +
+      '</div></div>' +
+      '</div>' +
+      '<div class="hint">Смещение корректирует положение печати, если принтер сдвигает картинку. Положительное — вправо/вниз.</div>' +
+      '<button type="button" class="btn btn-primary" style="width:100%;margin-top:8px" data-action="go-print">Перейти к печати</button>'
+    );
+
+    html += layersSection(t, null);
+    return html;
+  }
+
+  function layersSection(t, selectedId) {
+    var items = t.elements.slice().reverse().map(function (el) {
+      var glyph = { text: 'T', barcode: '▮', qr: '▦', image: '◧', rect: '▭', ellipse: '◯', line: '─' }[el.type] || '•';
+      return '<div class="layer-item' + (el.id === selectedId ? ' is-active' : '') + (el.hidden ? ' is-hidden-el' : '') + '" data-action="select-layer" data-id="' + esc(el.id) + '">' +
+        '<span class="layer-type">' + glyph + '</span>' +
+        '<span class="layer-name">' + esc(M.elementLabel(el)) + '</span>' +
+        '<button type="button" class="layer-eye" data-action="toggle-hidden" data-id="' + esc(el.id) + '" title="' + (el.hidden ? 'Показать' : 'Скрыть') + '">' +
+        (el.hidden
+          ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 6 9 6a15.8 15.8 0 0 1-3.2 3.8"/><path d="M6.3 6.5A16.7 16.7 0 0 0 3 12s4 6 9 6c1.3 0 2.5-.4 3.6-1"/></svg>'
+          : '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg>') +
+        '</button></div>';
+    }).join('');
+
+    return section('Слои',
+      '<div class="layers">' + (items || '<div class="hint">Пока нет элементов.</div>') + '</div>' +
+      '<div class="hint">Верхний элемент в списке печатается поверх остальных.</div>'
+    );
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Элемент                                                             */
+  /* ------------------------------------------------------------------ */
+
+  function elementPanel(t, el) {
+    var html = '';
+    html += section(M.TYPE_NAMES[el.type] || 'Элемент',
+      '<div class="insp-actions" style="margin-bottom:9px">' +
+      '<button type="button" class="btn btn-soft" data-action="layer-up" title="Выше">↑ Выше</button>' +
+      '<button type="button" class="btn btn-soft" data-action="layer-down" title="Ниже">↓ Ниже</button>' +
+      '</div>' +
+      '<div class="insp-actions">' +
+      '<button type="button" class="btn btn-soft" data-action="duplicate-element">Дублировать</button>' +
+      '<button type="button" class="btn btn-danger" data-action="delete-element">Удалить</button>' +
+      '</div>' +
+      '<div class="hint">Двойной клик по элементу на холсте — быстро перейти к редактированию.</div>',
+      '<span class="badge blue">' + esc(M.TYPE_NAMES[el.type] || el.type) + '</span>'
+    );
+
+    html += section('Положение',
+      '<div class="insp-2col" style="margin-bottom:7px">' +
+      numBox('X', 'element', 'x', el.x, 0.5, 'мм') +
+      numBox('Y', 'element', 'y', el.y, 0.5, 'мм') +
+      numBox('Ширина', 'element', 'w', el.w, 0.5, 'мм', 'min="0.5"') +
+      numBox('Высота', 'element', 'h', el.h, 0.5, 'мм', 'min="0.2"') +
+      '</div>' +
+      '<div class="insp-row"><label>Поворот</label><div style="display:flex;gap:5px;align-items:center">' +
+      '<div class="unit-input" style="flex:1"><input class="input" type="number" step="1" value="' + esc(Math.round(el.rotation || 0)) + '" data-scope="element" data-prop="rotation" data-type="number"><span class="unit">°</span></div>' +
+      '<button type="button" class="btn btn-soft" style="height:30px;padding:0 7px" data-action="rotate-quick" data-angle="0">0°</button>' +
+      '<button type="button" class="btn btn-soft" style="height:30px;padding:0 7px" data-action="rotate-quick" data-angle="90">90°</button>' +
+      '<button type="button" class="btn btn-soft" style="height:30px;padding:0 7px" data-action="rotate-quick" data-angle="270">270°</button>' +
+      '</div></div>' +
+      '<div class="insp-row"><label>Прозрачность</label><input type="range" min="10" max="100" step="5" value="' + Math.round((el.opacity == null ? 1 : el.opacity) * 100) + '" data-scope="element" data-prop="opacity" data-type="range" style="width:100%;accent-color:var(--accent)"></div>'
+    );
+
+    if (el.type === 'text') html += textProps(t, el);
+    else if (el.type === 'barcode') html += barcodeProps(t, el);
+    else if (el.type === 'qr') html += qrProps(t, el);
+    else if (el.type === 'image') html += imageProps(el);
+    else if (el.type === 'rect' || el.type === 'ellipse') html += shapeProps(el);
+    else if (el.type === 'line') html += lineProps(el);
+
+    html += layersSection(t, el.id);
+    return html;
+  }
+
+  function placeholderChips(t, action) {
+    var list = t.fields.map(function (f) {
+      return '<button type="button" class="chip" data-action="' + action + '" data-key="' + esc(f.key) + '">{{' + esc(f.key) + '}}</button>';
+    }).join('');
+    var builtins = M.BUILTIN_KEYS.map(function (key) {
+      return '<button type="button" class="chip" data-action="' + action + '" data-key="' + key + '">{{' + key + '}}</button>';
+    }).join('');
+    return '<div class="chip-row">' + list + builtins + '</div>';
+  }
+
+  function textProps(t, el) {
+    var fonts = M.FONTS.map(function (f) { return { value: f.id, label: f.name }; });
+    var known = {};
+    t.fields.forEach(function (f) { known[f.key] = true; });
+    M.BUILTIN_KEYS.forEach(function (key) { known[key] = true; });
+    var unknown = [];
+    (String(el.text || '').match(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g) || []).forEach(function (match) {
+      var key = match.replace(/[{}]/g, '').trim();
+      if (!known[key] && unknown.indexOf(key) < 0) unknown.push(key);
+    });
+    return section('Текст',
+      '<div class="insp-row stack"><label>Содержимое</label><textarea class="textarea js-primary" rows="3" data-scope="element" data-prop="text" spellcheck="false">' + esc(el.text) + '</textarea></div>' +
+      (unknown.length
+        ? '<div class="hint" style="color:#b23a2c">Неизвестные поля: ' + esc(unknown.map(function (k) { return '{{' + k + '}}'; }).join(', ')) + ' — они напечатаются пустыми.</div>'
+        : '') +
+      '<div class="insp-row stack"><label>Поля для вставки</label>' + placeholderChips(t, 'insert-element-field') + '</div>' +
+      '<div class="insp-head" style="margin:8px 0 6px"><h3>Шрифт</h3></div>' +
+      '<div class="insp-row"><label>Гарнитура</label><select class="select" data-scope="element" data-prop="fontFamily">' + options(fonts, el.fontFamily) + '</select></div>' +
+      '<div class="insp-row"><label>Размер</label><div class="unit-input"><input class="input" type="number" min="3" max="300" step="0.5" value="' + esc(el.fontSizePt) + '" data-scope="element" data-prop="fontSizePt" data-type="number"><span class="unit">pt</span></div></div>' +
+      '<div class="insp-row"><label>Начертание</label><div class="seg-mini">' +
+      '<button type="button" data-action="toggle-text" data-prop="bold" class="' + (el.bold ? 'is-active' : '') + '" style="font-weight:700">B</button>' +
+      '<button type="button" data-action="toggle-text" data-prop="italic" class="' + (el.italic ? 'is-active' : '') + '" style="font-style:italic">I</button>' +
+      '<button type="button" data-action="toggle-text" data-prop="underline" class="' + (el.underline ? 'is-active' : '') + '" style="text-decoration:underline">U</button>' +
+      '<button type="button" data-action="toggle-text" data-prop="uppercase" class="' + (el.uppercase ? 'is-active' : '') + '">AA</button>' +
+      '</div></div>' +
+      '<div class="insp-row"><label>По ширине</label><div class="seg-mini">' +
+      '<button type="button" data-action="set-align" data-value="left" class="' + (el.align === 'left' ? 'is-active' : '') + '" title="Слева"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h10M4 18h14"/></svg></button>' +
+      '<button type="button" data-action="set-align" data-value="center" class="' + (el.align === 'center' ? 'is-active' : '') + '" title="По центру"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M7 12h10M5 18h14"/></svg></button>' +
+      '<button type="button" data-action="set-align" data-value="right" class="' + (el.align === 'right' ? 'is-active' : '') + '" title="Справа"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M10 12h10M6 18h14"/></svg></button>' +
+      '</div></div>' +
+      '<div class="insp-row"><label>По высоте</label><div class="seg-mini">' +
+      '<button type="button" data-action="set-valign" data-value="top" class="' + (el.valign === 'top' ? 'is-active' : '') + '">Верх</button>' +
+      '<button type="button" data-action="set-valign" data-value="middle" class="' + (el.valign === 'middle' ? 'is-active' : '') + '">Центр</button>' +
+      '<button type="button" data-action="set-valign" data-value="bottom" class="' + (el.valign === 'bottom' ? 'is-active' : '') + '">Низ</button>' +
+      '</div></div>' +
+      colorRow('Цвет', 'element', 'color', el.color) +
+      '<div class="insp-2col" style="margin-bottom:7px">' +
+      numBox('Межстроч.', 'element', 'lineHeight', el.lineHeight, 0.05, '') +
+      numBox('Трекинг', 'element', 'letterSpacingPt', el.letterSpacingPt, 0.1, 'pt') +
+      '</div>' +
+      '<label class="check"><input type="checkbox" data-scope="element" data-prop="wrap"' + (el.wrap !== false ? ' checked' : '') + '><span>Переносить текст</span></label>'
+    );
+  }
+
+  function barcodeProps(t, el) {
+    var sample = M.resolve(el.value, M.sampleValues(t));
+    var status = '';
+    try {
+      SP.render.barcodeSvg(sample, el.symbology);
+      status = '<div class="hint" style="color:#117a56">Значение корректно для ' + esc(el.symbology) + '.</div>';
+    } catch (err) {
+      status = '<div class="hint" style="color:#b23a2c">' + esc(sample ? err.message : 'Пустое значение') + '</div>';
+    }
+    var formats = M.BARCODE_FORMATS.map(function (f) { return { value: f.id, label: f.name }; });
+    return section('Штрихкод',
+      '<div class="insp-row stack"><label>Значение</label><input class="input js-primary" data-scope="element" data-prop="value" value="' + esc(el.value) + '" spellcheck="false" placeholder="{{sku}}"></div>' +
+      '<div class="insp-row"><label>Формат</label><select class="select" data-scope="element" data-prop="symbology">' + options(formats, el.symbology) + '</select></div>' +
+      status +
+      '<div class="insp-row"><label>Подпись</label><label class="check"><input type="checkbox" data-scope="element" data-prop="showText"' + (el.showText ? ' checked' : '') + '><span>Показывать текст</span></label></div>' +
+      '<div class="insp-row"><label>Размер текст</label><div class="unit-input"><input class="input" type="number" step="0.5" min="3" max="40" value="' + esc(el.textSizePt) + '" data-scope="element" data-prop="textSizePt" data-type="number"><span class="unit">pt</span></div></div>' +
+      colorRow('Цвет', 'element', 'lineColor', el.lineColor) +
+      colorRow('Фон', 'element', 'background', el.background || '#ffffff') +
+      '<div class="hint">EAN-13: 12–13 цифр. UPC-A: 11–12 цифр. Code 128: любые символы.</div>' +
+      placeholderChips(t, 'insert-barcode-field')
+    );
+  }
+
+  function qrProps(t, el) {
+    var status = '';
+    try {
+      SP.render.qrSvg(M.resolve(el.value, M.sampleValues(t)), el.ecc);
+      status = '<div class="hint" style="color:#117a56">QR строится корректно.</div>';
+    } catch (err) {
+      status = '<div class="hint" style="color:#b23a2c">' + esc(err.message) + '</div>';
+    }
+    return section('QR-код',
+      '<div class="insp-row stack"><label>Значение</label><input class="input js-primary" data-scope="element" data-prop="value" value="' + esc(el.value) + '" spellcheck="false" placeholder="{{name}}"></div>' +
+      '<div class="insp-row"><label>Коррекция</label><select class="select" data-scope="element" data-prop="ecc">' + options(['L', 'M', 'Q', 'H'], el.ecc) + '</select></div>' +
+      status +
+      colorRow('Цвет', 'element', 'foreground', el.foreground) +
+      colorRow('Фон', 'element', 'background', el.background) +
+      placeholderChips(t, 'insert-qr-field')
+    );
+  }
+
+  function imageProps(el) {
+    return section('Изображение',
+      (el.src
+        ? '<div style="border:1px solid #e3e8ef;border-radius:7px;padding:8px;background:#f8f9fb;margin-bottom:8px"><img src="' + el.src + '" style="display:block;width:100%;height:96px;object-fit:contain"></div>'
+        : '<div class="hint" style="margin-top:0;margin-bottom:8px">Файл не выбран. Подойдёт PNG, JPG или SVG.</div>') +
+      '<div class="insp-actions" style="margin-bottom:8px">' +
+      '<button type="button" class="btn btn-soft" data-action="pick-image">' + (el.src ? 'Заменить' : 'Загрузить') + '</button>' +
+      (el.src ? '<button type="button" class="btn btn-danger" data-action="remove-image">Убрать</button>' : '') +
+      '</div>' +
+      '<div class="insp-row"><label>Вписать</label><select class="select" data-scope="element" data-prop="fit">' +
+      options([{ value: 'contain', label: 'Вписать целиком' }, { value: 'cover', label: 'Заполнить с обрезкой' }, { value: 'fill', label: 'Растянуть' }], el.fit) +
+      '</select></div>' +
+      '<div class="hint">Логотип хранится внутри шаблона. Рекомендуется PNG с прозрачным фоном.</div>'
+    );
+  }
+
+  function shapeProps(el) {
+    var hasFill = el.fill && el.fill !== 'transparent';
+    return section(el.type === 'ellipse' ? 'Овал' : 'Прямоугольник',
+      '<label class="check" style="margin-bottom:8px"><input type="checkbox" data-scope="element" data-prop="fillEnabled"' + (hasFill ? ' checked' : '') + '><span>Заливка</span></label>' +
+      (hasFill ? colorRow('Цвет заливки', 'element', 'fill', el.fill) : '') +
+      colorRow('Обводка', 'element', 'stroke', el.stroke) +
+      '<div class="insp-row"><label>Толщина</label><div class="unit-input"><input class="input" type="number" step="0.1" min="0" max="10" value="' + esc(el.strokeWidthMm) + '" data-scope="element" data-prop="strokeWidthMm" data-type="number"><span class="unit">мм</span></div></div>' +
+      (el.type === 'rect'
+        ? '<div class="insp-row"><label>Радиус</label><div class="unit-input"><input class="input" type="number" step="0.5" min="0" value="' + esc(el.radiusMm || 0) + '" data-scope="element" data-prop="radiusMm" data-type="number"><span class="unit">мм</span></div></div>'
+        : '')
+    );
+  }
+
+  function lineProps(el) {
+    return section('Линия',
+      colorRow('Цвет', 'element', 'color', el.color) +
+      '<div class="hint" style="margin-top:0">Толщина линии — это высота элемента (сейчас ' + U.round(el.h, 2) + ' мм). Меняйте её полем «Высота» или ручкой на холсте.</div>'
+    );
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Применение изменений                                                */
+  /* ------------------------------------------------------------------ */
+
+  function setPath(object, path, value) {
+    var parts = path.split('.');
+    var cursor = object;
+    for (var i = 0; i < parts.length - 1; i++) {
+      if (!cursor[parts[i]] || typeof cursor[parts[i]] !== 'object') cursor[parts[i]] = {};
+      cursor = cursor[parts[i]];
+    }
+    cursor[parts[parts.length - 1]] = value;
+  }
+
+  function numericValue(input) {
+    var value = U.number(input.value, 0);
+    if (input.dataset.prop === 'opacity') return U.clamp(value / 100, 0.1, 1);
+    if (input.dataset.prop === 'widthMm' || input.dataset.prop === 'heightMm') return U.clamp(value, 10, 420);
+    if (input.dataset.prop === 'w') return Math.max(0.5, value);
+    if (input.dataset.prop === 'h') return Math.max(0.2, value);
+    if (input.dataset.prop === 'rotation') return ((value % 360) + 360) % 360;
+    if (input.dataset.prop === 'lineHeight') return U.clamp(value, 0.7, 3);
+    return value;
+  }
+
+  function applyInput(input) {
+    var scope = input.dataset.scope;
+    var prop = input.dataset.prop;
+    var key = input.dataset.key;
+    var type = input.dataset.type || input.type;
+    if (!scope || !prop) return;
+
+    var value;
+    if (input.type === 'checkbox') value = input.checked;
+    else if (type === 'number' || type === 'range' || type === 'number-select') value = numericValue(input);
+    else value = input.value;
+
+    var el = store.selectedElement();
+    var coalesce = scope + ':' + prop + ':' + (key || (el && el.id) || 'tpl');
+
+    muted = true;
+    try {
+      if (scope === 'template') {
+        store.mutate(function (t) { setPath(t, prop, value); }, { coalesce: coalesce });
+      } else if (scope === 'sheet') {
+        var sheetValue = Math.max(0, value);
+        if (prop === 'skip') {
+          sheetValue = Math.min(sheetValue, SP.layout.grid(store.active(), store.active().sheet).perPage - 1);
+        }
+        store.mutate(function (t) { setPath(t, 'sheet.' + prop, sheetValue); }, { coalesce: coalesce });
+      } else if (scope === 'offsets') {
+        store.mutate(function (t) { t.offsets[prop] = value; }, { coalesce: coalesce });
+      } else if (scope === 'field') {
+        store.updateField(key, (function () { var p = {}; p[prop] = value; return p; })(), { coalesce: coalesce });
+      } else if (scope === 'element' && el) {
+        var patch = {};
+        patch[prop] = value;
+        if (prop === 'fillEnabled') {
+          patch.fill = value ? (el.fill && el.fill !== 'transparent' ? el.fill : '#ffffff') : 'transparent';
+        }
+        store.updateElement(el.id, patch, { coalesce: coalesce });
+      }
+    } finally {
+      muted = false;
+    }
+
+    if (input.type === 'color') {
+      var hex = input.parentElement.querySelector('[data-type="color-text"]');
+      if (hex) hex.value = value;
+    } else if (input.dataset.type === 'color-text') {
+      var picker = input.parentElement.querySelector('input[type="color"]');
+      if (picker) picker.value = value;
+    }
+
+    if (prop === 'widthMm' || prop === 'heightMm' || prop === 'name') {
+      SP.templatesUI.render();
+    }
+    if (scope === 'template' && (prop === 'widthMm' || prop === 'heightMm')) {
+      SP.designer.render();
+    }
+    if (prop === 'fillEnabled') {
+      render();
+    }
+  }
+
+  function handleAction(actionEl) {
+    var action = actionEl.dataset.action;
+    var t = store.active();
+    if (!t) return;
+    var el = store.selectedElement();
+
+    switch (action) {
+      case 'add-field': {
+        var field = store.addField();
+        setTimeout(function () {
+          var input = panel.querySelector('[data-scope="field"][data-key="' + U.escapeSelector(field.key) + '"][data-prop="label"]');
+          if (input) { input.focus(); input.select(); }
+        }, 30);
+        break;
+      }      case 'remove-field':
+        store.removeField(actionEl.dataset.key);
+        break;
+      case 'insert-field':
+      case 'insert-element-field':
+      case 'insert-barcode-field':
+      case 'insert-qr-field': {
+        var placeholder = '{{' + actionEl.dataset.key + '}}';
+        if (el && el.type === 'text' && (action === 'insert-field' || action === 'insert-element-field')) {
+          var text = String(el.text || '');
+          var next = text + (text && !/\s$/.test(text) ? ' ' : '') + placeholder;
+          muted = true;
+          store.updateElement(el.id, { text: next });
+          muted = false;
+          render();
+          focusFirst('.js-primary');
+        } else if (el && (el.type === 'barcode' || el.type === 'qr') && (action === 'insert-barcode-field' || action === 'insert-qr-field')) {
+          muted = true;
+          store.updateElement(el.id, { value: placeholder });
+          muted = false;
+          render();
+          focusFirst('.js-primary');
+        } else {
+          copyText(placeholder, 'Поле ' + placeholder + ' скопировано');
+        }
+        break;
+      }
+      case 'select-layer':
+        store.selectElement(actionEl.dataset.id);
+        break;
+      case 'toggle-hidden': {
+        var target = t.elements.filter(function (e) { return e.id === actionEl.dataset.id; })[0];
+        if (target) store.updateElement(target.id, { hidden: !target.hidden });
+        break;
+      }
+      case 'layer-up':
+        store.reorderSelected('up');
+        break;
+      case 'layer-down':
+        store.reorderSelected('down');
+        break;
+      case 'duplicate-element':
+        store.duplicateSelected();
+        break;
+      case 'delete-element':
+        store.deleteSelected();
+        break;
+      case 'toggle-text':
+        if (el) {
+          var p = {};
+          p[actionEl.dataset.prop] = !el[actionEl.dataset.prop];
+          store.updateElement(el.id, p);
+          render();
+        }
+        break;
+      case 'set-align':
+        if (el) { store.updateElement(el.id, { align: actionEl.dataset.value }); render(); }
+        break;
+      case 'set-valign':
+        if (el) { store.updateElement(el.id, { valign: actionEl.dataset.value }); render(); }
+        break;
+      case 'rotate-quick':
+        if (el) { store.updateElement(el.id, { rotation: Number(actionEl.dataset.angle) }); render(); }
+        break;
+      case 'offset': {
+        var axis = actionEl.dataset.axis;
+        var delta = Number(actionEl.dataset.delta);
+        store.mutate(function (tpl) {
+          tpl.offsets[axis] = U.round(U.number(tpl.offsets[axis], 0) + delta, 2);
+        }, { coalesce: 'offset:' + axis });
+        render();
+        break;
+      }
+      case 'set-mode':
+        store.mutate(function (tpl) { tpl.printMode = actionEl.dataset.mode; });
+        render();
+        break;
+      case 'duplicate-template':
+        store.duplicateTemplate(t.id);
+        ui.toast('Шаблон продублирован', 'ok');
+        break;
+      case 'export-template':
+        SP.templatesUI.exportTemplate(t.id);
+        break;
+      case 'delete-template':
+        ui.confirm({
+          title: 'Удалить шаблон?',
+          message: 'Шаблон «' + t.name + '» будет удалён. Это действие нельзя отменить.',
+          okText: 'Удалить',
+          danger: true
+        }).then(function (ok) {
+          if (ok) {
+            store.deleteTemplate(t.id);
+            ui.toast('Шаблон удалён');
+          }
+        });
+        break;
+      case 'go-print':
+        store.setTab('print');
+        break;
+      case 'pick-image':
+        pickImage(el);
+        break;
+      case 'remove-image':
+        if (el) { store.updateElement(el.id, { src: '' }); render(); }
+        break;
+      default:
+        break;
+    }
+  }
+
+  function copyText(text, message) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        ui.toast(message || 'Скопировано', 'ok');
+      }).catch(function () {
+        ui.toast('Не удалось скопировать. Вставьте ' + text + ' вручную.', 'warn');
+      });
+    } else {
+      ui.toast('Вставьте ' + text + ' в текст вручную.', 'warn');
+    }
+  }
+
+  function pickImage(el) {
+    if (!el) return;
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/png,image/jpeg,image/svg+xml,image/webp';
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      if (file.size > 8 * 1024 * 1024) {
+        ui.toast('Файл больше 8 МБ — выберите изображение меньше.', 'error');
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var dataUrl = String(reader.result);
+        if (/^data:image\/svg\+xml/.test(dataUrl)) {
+          store.updateElement(el.id, { src: dataUrl });
+          render();
+          ui.toast('Изображение добавлено', 'ok');
+          return;
+        }
+        var img = new Image();
+        img.onload = function () {
+          var max = 1200;
+          var ratio = Math.min(1, max / Math.max(img.width, img.height));
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * ratio));
+          canvas.height = Math.max(1, Math.round(img.height * ratio));
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          var isJpeg = /jpe?g/i.test(file.type);
+          var compressed = canvas.toDataURL(isJpeg ? 'image/jpeg' : 'image/png', 0.86);
+          store.updateElement(el.id, { src: compressed });
+          render();
+          ui.toast('Изображение добавлено' + (ratio < 1 ? ' и уменьшено' : ''), 'ok');
+        };
+        img.onerror = function () { ui.toast('Не удалось прочитать изображение', 'error'); };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+    input.click();
+  }
+
+  function focusFirst(selector) {
+    requestAnimationFrame(function () {
+      var node = panel.querySelector(selector);
+      if (node && node.focus) {
+        node.focus();
+        if (node.select && node.tagName === 'INPUT') node.select();
+      }
+    });
+  }
+
+  function render() {
+    if (!panel) return;
+    var t = store.active();
+    if (!t) { panel.innerHTML = ''; return; }
+    var el = store.selectedElement();
+    var scroll = panel.scrollTop;
+    if (el) {
+      el._fields = t.fields;
+      panel.innerHTML = elementPanel(t, el);
+    } else {
+      panel.innerHTML = templatePanel(t);
+    }
+    panel.scrollTop = scroll;
+    SP.designer.syncZoomSelect();
+  }
+
+  function init() {
+    panel = document.getElementById('inspector');
+
+    panel.addEventListener('input', function (event) {
+      var input = event.target;
+      if (!input.dataset || !input.dataset.scope) return;
+      if (input.tagName === 'SELECT' || input.type === 'checkbox') return;
+      if (input.dataset.type === 'color-text') return;
+      applyInput(input);
+    });
+
+    panel.addEventListener('change', function (event) {
+      var input = event.target;
+      if (!input.dataset || !input.dataset.scope) {
+        var actionSel = U.closest(event.target, '[data-action="preset"]');
+        if (actionSel) {
+          var preset = M.LABEL_PRESETS.filter(function (p) { return p.id === actionSel.value; })[0];
+          if (preset) {
+            muted = true;
+            store.mutate(function (t) {
+              t.widthMm = preset.widthMm;
+              t.heightMm = preset.heightMm;
+              if (preset.sheet) Object.assign(t.sheet, preset.sheet);
+            });
+            muted = false;
+            render();
+            SP.designer.render();
+          }
+        }
+        return;
+      }
+      if (input.tagName === 'SELECT' || input.type === 'checkbox' || input.type === 'color') {
+        applyInput(input);
+      }
+      if (input.dataset.type === 'color-text') {
+        var value = String(input.value || '').trim();
+        if (!/^#[0-9a-fA-F]{6}$/.test(value)) {
+          ui.toast('Цвет вводится как #RRGGBB', 'warn');
+          return;
+        }
+        applyInput(input);
+      }
+    });
+
+    panel.addEventListener('click', function (event) {
+      var actionEl = U.closest(event.target, '[data-action]');
+      if (!actionEl) return;
+      var action = actionEl.dataset.action;
+      if (action === 'preset') return;
+      event.preventDefault();
+      handleAction(actionEl);
+    });
+
+    store.on('template', function () { if (!muted) render(); });
+    store.on('selection', function () { if (!muted) render(); });
+    render();
+  }
+
+  SP.inspector = {
+    init: init,
+    render: render,
+    focusPrimary: function () { focusFirst('.js-primary'); }
+  };
+})(window);

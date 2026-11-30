@@ -1,0 +1,425 @@
+/* StickerPrint — запуск приложения, вкладки, горячие клавиши */
+(function (global) {
+  'use strict';
+
+  var SP = global.SP = global.SP || {};
+  var U = SP.util;
+  var M = SP.model;
+  var store = SP.store;
+  var ui = SP.ui;
+
+  var designScreen = null;
+  var printScreen = null;
+  var saveState = null;
+  var saveText = null;
+
+  function setTabUI(tab) {
+    document.querySelectorAll('#main-tabs .seg-btn').forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.dataset.tab === tab);
+    });
+    designScreen.classList.toggle('is-hidden', tab !== 'design');
+    printScreen.classList.toggle('is-hidden', tab !== 'print');
+    if (tab === 'design') {
+      SP.designer.render();
+      SP.designer.syncZoomSelect();
+    }
+  }
+
+  function initTabs() {
+    document.querySelectorAll('#main-tabs .seg-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        store.setTab(btn.dataset.tab);
+      });
+    });
+    store.on('tab', function (tab) {
+      setTabUI(tab);
+    });
+    setTabUI(store.state.tab || 'design');
+  }
+
+  function initTopActions() {
+    document.getElementById('btn-undo').addEventListener('click', function () {
+      store.undo();
+      SP.templatesUI.render();
+      SP.designer.render();
+    });
+    document.getElementById('btn-redo').addEventListener('click', function () {
+      store.redo();
+      SP.templatesUI.render();
+      SP.designer.render();
+    });
+    document.getElementById('btn-print-top').addEventListener('click', function () {
+      if (store.state.tab !== 'print') store.setTab('print');
+      else SP.print.printNow();
+    });
+
+    function updateHistoryButtons() {
+      document.getElementById('btn-undo').disabled = !store.canUndo();
+      document.getElementById('btn-redo').disabled = !store.canRedo();
+    }
+    store.on('history', updateHistoryButtons);
+    store.on('template', updateHistoryButtons);
+    store.on('templates', updateHistoryButtons);
+    updateHistoryButtons();
+  }
+
+  function initSaveState() {
+    saveState = document.getElementById('save-state');
+    saveText = document.getElementById('save-text');
+    store.on('status', function (status) {
+      if (!saveState) return;
+      saveState.dataset.kind = status.kind;
+      saveState.title = status.text;
+      saveText.textContent = status.text;
+    });
+  }
+
+  function isEditable(target) {
+    if (!target || target.nodeType !== 1) return false;
+    var tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  }
+
+  function initShortcuts() {
+    document.addEventListener('keydown', function (event) {
+      if (document.querySelector('.modal-overlay')) return;
+      var mod = event.ctrlKey || event.metaKey;
+
+      if (mod && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        store.flush();
+        ui.toast('Сохранено', 'ok', { timeout: 1600 });
+        return;
+      }
+      if (mod && event.key.toLowerCase() === 'p') {
+        event.preventDefault();
+        if (store.state.tab !== 'print') store.setTab('print');
+        else SP.print.printNow();
+        return;
+      }
+
+      if (isEditable(event.target)) return;
+
+      if (mod && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) store.redo();
+        else store.undo();
+        SP.templatesUI.render();
+        SP.designer.render();
+        return;
+      }
+      if (mod && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        store.redo();
+        SP.templatesUI.render();
+        SP.designer.render();
+        return;
+      }
+
+      if (isEditable(event.target)) return;
+
+      if (store.state.tab !== 'design') return;
+
+      if (mod && event.key.toLowerCase() === 'd') {
+        event.preventDefault();
+        store.duplicateSelected();
+        return;
+      }
+      if (mod && event.key.toLowerCase() === 'c') {
+        if (store.copySelected()) event.preventDefault();
+        return;
+      }
+      if (mod && event.key.toLowerCase() === 'v') {
+        event.preventDefault();
+        store.pasteClipboard();
+        return;
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        if (store.selectedElement()) {
+          event.preventDefault();
+          store.deleteSelected();
+        }
+        return;
+      }
+      if (event.key === 'Escape') {
+        store.selectElement(null);
+        return;
+      }
+      if (event.key === 'F2') {
+        event.preventDefault();
+        SP.inspector.focusPrimary();
+        return;
+      }
+      if (event.key.indexOf('Arrow') === 0) {
+        if (!store.selectedElement()) return;
+        event.preventDefault();
+        var step = event.shiftKey ? 5 : 0.5;
+        if (event.key === 'ArrowLeft') SP.designer.nudge(-step, 0);
+        if (event.key === 'ArrowRight') SP.designer.nudge(step, 0);
+        if (event.key === 'ArrowUp') SP.designer.nudge(0, -step);
+        if (event.key === 'ArrowDown') SP.designer.nudge(0, step);
+      }
+    });
+  }
+
+  function initTitle() {
+    store.on('template', function (t) {
+      document.title = (t ? t.name + ' — ' : '') + 'StickerPrint';
+    });
+  }
+
+  async function boot() {
+    designScreen = document.getElementById('design-screen');
+    printScreen = document.getElementById('print-screen');
+
+    SP.templatesUI.init();
+    SP.designer.init();
+    SP.inspector.init();
+    SP.dataUI.init();
+    SP.print.init();
+    initTabs();
+    initTopActions();
+    initSaveState();
+    initShortcuts();
+    initTitle();
+
+    await store.init();
+    setTabUI(store.state.tab || 'design');
+    SP.designer.render();
+    SP.dataUI.render();
+
+    if (window.desktop && window.desktop.appInfo) {
+      try {
+        var info = await window.desktop.appInfo();
+        var badge = document.getElementById('version-badge');
+        if (badge && info.version) badge.textContent = 'v' + info.version;
+        if (info.dataDir) store.state.meta.dataDir = info.dataDir;
+      } catch (err) { /* ignore */ }
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Диагностические хуки (используются smoke-тестом)                    */
+  /* ------------------------------------------------------------------ */
+
+  global.__SP_TEST__ = function () {
+    try {
+      var t = store.active();
+      if (!t) return { ok: false, error: 'no active template' };
+      var elementsAtStart = t.elements.length;
+      var labels = M.buildLabels(t, [{ id: 'smoke', values: {}, copies: 2 }], {});
+      var pages = SP.layout.buildPages(t, labels, { mode: t.printMode, sheet: t.sheet, offsets: t.offsets });
+      var canvasElements = document.querySelectorAll('#canvas-label .sp-el').length;
+      var barcodes = document.querySelectorAll('#canvas-label .sp-el-barcode svg').length;
+      var qrs = document.querySelectorAll('#canvas-label .sp-el-qr svg').length;
+      var qrOk = false;
+      try {
+        var qrSvg = SP.render.qrSvg('Тест QR: Этикетки 123', 'M');
+        qrOk = !!(qrSvg && qrSvg.querySelector('path'));
+      } catch (qrErr) {
+        qrOk = false;
+      }
+      var sheetTemplate = store.templates().filter(function (x) { return x.printMode === 'sheet'; })[0] || t;
+      var sheetValues = M.buildLabels(sheetTemplate, [{ id: 'smoke-sheet', values: {}, copies: 30 }], {});
+      var sheetPages = SP.layout.sheetPages(sheetTemplate, sheetValues, sheetTemplate.sheet, sheetTemplate.offsets);
+      var counterOk = labels.length >= 2 &&
+        labels[0].counter === M.formatCounter(t.counter, t.counter.start) &&
+        labels[1].counter === M.formatCounter(t.counter, t.counter.start + t.counter.step);
+      var priceSample = M.buildValues(t, { price: '249' }, 1).price || '';
+      var priceOk = priceSample === '249,00 MDL';
+
+      var beforeCount = store.active().elements.length;
+      var tempEl = store.addElement('text');
+      var afterAdd = store.active().elements.length;
+      var addedOk = afterAdd === beforeCount + 1;
+      store.undo();
+      var afterUndo = store.active().elements.length;
+      var undoneOk = afterUndo === beforeCount;
+      store.redo();
+      var afterRedo = store.active().elements.length;
+      var redoneOk = afterRedo === beforeCount + 1;
+      store.selectElement(tempEl.id);
+      store.deleteSelected();
+      var afterDelete = store.active().elements.length;
+      var restoredOk = afterDelete === beforeCount;
+      var interactionOk = addedOk && undoneOk && redoneOk && restoredOk;
+      var interactionDebug = { beforeCount: beforeCount, afterAdd: afterAdd, afterUndo: afterUndo, afterRedo: afterRedo, afterDelete: afterDelete };
+
+      var csv = U.parseCsv('name;price\nТест;249,00');
+      var csvOk = csv.headers.length === 2 && csv.rows.length === 1 && csv.rows[0][1] === '249,00';
+
+      var testField = M.newField({ fields: [] }, 'Артикул поставщика');
+      var slugOk = testField.key === 'artikul_postavshchika';
+      var counterPadOk = M.formatCounter({ start: 1, step: 1, pad: 4, prefix: '№ ', suffix: '' }, 7) === '№ 0007';
+
+      var eanOk = false;
+      try {
+        var eanSvg = SP.render.barcodeSvg('460123456789', 'EAN13');
+        eanOk = !!eanSvg && eanSvg.querySelectorAll('rect').length > 10;
+      } catch (eanErr) {
+        eanOk = false;
+      }
+
+      t = store.active();
+      return {
+        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk,
+        templates: store.templates().length,
+        active: t.name,
+        elements: t.elements.length,
+        canvasElements: canvasElements,
+        barcodes: barcodes,
+        qrs: qrs,
+        qrOk: qrOk,
+        counterOk: counterOk,
+        priceOk: priceOk,
+        interactionOk: interactionOk,
+        interactionDebug: interactionDebug,
+        csvOk: csvOk,
+        slugOk: slugOk,
+        counterPadOk: counterPadOk,
+        eanOk: eanOk,
+        labels: labels.length,
+        pages: pages.length,
+        sheetPages: sheetPages.length,
+        grid: SP.layout.summary(t, t.sheet),
+        scale: SP.designer.getScale(),
+        printers: store.state.printers.length,
+        desktop: !!window.desktop
+      };
+    } catch (err) {
+      return { ok: false, error: err.message, stack: err.stack };
+    }
+  };
+
+  function stateCheck(t, canvasElements, labels, elementsAtStart) {
+    if (!store.templates().length) return false;
+    if (!t.elements.length) return false;
+    if (canvasElements !== elementsAtStart) return false;
+    if (!labels.length) return false;
+    if (document.querySelectorAll('#canvas-label .sp-el-text').length === 0) return false;
+    return true;
+  }
+
+  global.__SP_SMOKE_JOB__ = function () {
+    var t = store.active();
+    if (!t) return null;
+    var rows = [{
+      id: 'smoke',
+      values: (function () {
+        var v = {};
+        t.fields.forEach(function (f) { v[f.key] = M.DESIGNER_SAMPLES[f.key] || f.defaultValue || f.label; });
+        return v;
+      })(),
+      copies: 2
+    }];
+    var values = M.buildLabels(t, rows, {});
+    return {
+      mode: 'thermal',
+      template: U.clone(t),
+      values: values,
+      sheet: JSON.parse(JSON.stringify(t.sheet)),
+      offsets: JSON.parse(JSON.stringify(t.offsets)),
+      pageSizeMm: { width: t.widthMm, height: t.heightMm },
+      labelCount: values.length,
+      expectedPages: values.length,
+      createdAt: new Date().toISOString(),
+      jobId: 'smoke-job'
+    };
+  };
+
+  global.__SP_SMOKE_SHEET_JOB__ = function () {
+    var t = store.templates().filter(function (x) { return x.printMode === 'sheet'; })[0];
+    if (!t) return null;
+    var rows = [{
+      id: 'smoke-sheet',
+      values: (function () {
+        var v = {};
+        t.fields.forEach(function (f) { v[f.key] = M.DESIGNER_SAMPLES[f.key] || f.defaultValue || f.label; });
+        return v;
+      })(),
+      copies: 30
+    }];
+    var values = M.buildLabels(t, rows, {});
+    return {
+      mode: 'sheet',
+      template: U.clone(t),
+      values: values,
+      sheet: JSON.parse(JSON.stringify(t.sheet)),
+      offsets: JSON.parse(JSON.stringify(t.offsets)),
+      pageSizeMm: { width: t.sheet.paperWidthMm, height: t.sheet.paperHeightMm },
+      labelCount: values.length,
+      expectedPages: SP.layout.sheetPages(t, values, t.sheet, t.offsets).length,
+      createdAt: new Date().toISOString(),
+      jobId: 'smoke-sheet-job'
+    };
+  };
+
+  global.__SP_SMOKE_ALL_JOB__ = function () {
+    var t = M.createTemplate({ widthMm: 100, heightMm: 150, name: 'Smoke all elements', starter: false });
+
+    var canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 26px Arial';
+    ctx.fillText('SP', 10, 42);
+
+    t.elements.push(M.factory('text', { x: 4, y: 4, w: 92, h: 14, text: 'Проверка всех элементов', fontSizePt: 15, bold: true }));
+    t.elements.push(M.factory('text', { x: 4, y: 20, w: 92, h: 10, text: '{{name}}', fontSizePt: 10 }));
+    t.elements.push(M.factory('barcode', { x: 4, y: 32, w: 92, h: 16, value: '{{sku}}', textSizePt: 7 }));
+    t.elements.push(M.factory('qr', { x: 4, y: 52, w: 30, h: 30, value: 'https://etichete.eu/{{sku}}' }));
+    t.elements.push(M.factory('image', { x: 38, y: 52, w: 20, h: 20, src: canvas.toDataURL('image/png') }));
+    t.elements.push(M.factory('rect', { x: 62, y: 52, w: 34, h: 20, fill: '#e8effd', stroke: '#2563eb', strokeWidthMm: 0.5, radiusMm: 2 }));
+    t.elements.push(M.factory('ellipse', { x: 62, y: 76, w: 34, h: 20, fill: '#ffffff', stroke: '#c0392b', strokeWidthMm: 0.5 }));
+    t.elements.push(M.factory('line', { x: 4, y: 100, w: 92, h: 0.5, color: '#111111' }));
+    t.elements.push(M.factory('text', { x: 4, y: 108, w: 92, h: 20, text: '{{price}}', fontSizePt: 26, bold: true }));
+
+    var values = M.buildLabels(t, [{
+      id: 'smoke-all',
+      values: { name: 'Тестовая этикетка', sku: '7640164123456', price: '1990' },
+      copies: 1
+    }], {});
+
+    return {
+      mode: 'thermal',
+      template: U.clone(t),
+      values: values,
+      sheet: JSON.parse(JSON.stringify(t.sheet)),
+      offsets: { x: 0, y: 0 },
+      pageSizeMm: { width: t.widthMm, height: t.heightMm },
+      labelCount: values.length,
+      expectedPages: 1,
+      createdAt: new Date().toISOString(),
+      jobId: 'smoke-all-job'
+    };
+  };
+
+  global.__SP_SMOKE_PREPARE_PRINT_SCREEN__ = function () {    var t = store.templates().filter(function (x) { return x.printMode === 'sheet'; })[0];
+    if (t) store.setActive(t.id);
+    var rows = [];
+    var names = ['Кофе зерновой 1 кг', 'Чай чёрный 250 г', 'Мёд цветочный 500 г'];
+    for (var i = 0; i < names.length; i++) {
+      var values = {};
+      t.fields.forEach(function (f) {
+        values[f.key] = f.key === 'name' ? names[i] : (M.DESIGNER_SAMPLES[f.key] || f.defaultValue || f.label);
+      });
+      rows.push({ id: 'row-' + i, values: values, copies: i === 0 ? 2 : 1 });
+    }
+    store.setRows(rows);
+    store.setTab('print');
+    SP.designer.render();
+    SP.dataUI.render();
+    SP.print.renderSide();
+    SP.print.renderPreview();
+    return true;
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})(window);

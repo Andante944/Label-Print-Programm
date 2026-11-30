@@ -1,0 +1,406 @@
+/* StickerPrint — интерактивный холст дизайнера */
+(function (global) {
+  'use strict';
+
+  var SP = global.SP = global.SP || {};
+  var U = SP.util;
+  var M = SP.model;
+  var store = SP.store;
+
+  var area = null;
+  var stage = null;
+  var labelHost = null;
+  var gridEl = null;
+  var overlay = null;
+  var infoEl = null;
+
+  var scale = 1;
+  var pxPerMm = U.PX_PER_MM;
+  var drag = null;
+  var renderQueued = false;
+
+  function scheduleRender() {
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(function () {
+      renderQueued = false;
+      render();
+    });
+  }
+
+  function computeScale(template) {
+    var zoom = store.state.view.zoom;
+    if (zoom !== 'fit' && zoom != null) {
+      return U.clamp(Number(zoom) || 1, 0.1, 6);
+    }
+    if (!area) return 1;
+    var naturalW = template.widthMm * U.PX_PER_MM;
+    var naturalH = template.heightMm * U.PX_PER_MM;
+    var availW = Math.max(120, area.clientWidth - 72);
+    var availH = Math.max(120, area.clientHeight - 104);
+    return U.clamp(Math.min(availW / naturalW, availH / naturalH), 0.12, 2.2);
+  }
+
+  function render() {
+    if (!area) return;
+    var t = store.active();
+    if (!t) {
+      labelHost.innerHTML = '';
+      overlay.innerHTML = '';
+      infoEl.textContent = '';
+      return;
+    }
+
+    scale = computeScale(t);
+    pxPerMm = U.PX_PER_MM * scale;
+
+    stage.style.width = (t.widthMm * pxPerMm) + 'px';
+    stage.style.height = (t.heightMm * pxPerMm) + 'px';
+
+    var values = M.sampleValues(t);
+    SP.render.renderLabelInto(labelHost, t, values, { mode: 'screen', scale: scale });
+
+    var gridOn = store.state.view.grid && document.getElementById('chk-grid').checked;
+    gridEl.style.backgroundSize = (5 * pxPerMm) + 'px ' + (5 * pxPerMm) + 'px';
+    gridEl.classList.toggle('is-visible', !!gridOn);
+
+    infoEl.innerHTML =
+      '<strong>' + U.escapeHtml(t.name) + '</strong>' +
+      '<span class="sep">·</span>' + (t.printMode === 'sheet' ? 'печать на A4-листе' : 'термопечать (рулон)') +
+      '<span class="sep">·</span>' + t.elements.length + ' эл.' +
+      '<span class="sep">·</span>' + Math.round(scale * 100) + '%';
+
+    updateOverlay();
+  }
+
+  function elementNode(id) {
+    return labelHost.querySelector('[data-el-id="' + U.escapeSelector(id) + '"]');
+  }
+
+  function applyElementStyle(el) {
+    var node = elementNode(el.id);
+    if (!node) return;
+    node.style.left = (el.x * pxPerMm) + 'px';
+    node.style.top = (el.y * pxPerMm) + 'px';
+    node.style.width = (el.w * pxPerMm) + 'px';
+    node.style.height = (el.h * pxPerMm) + 'px';
+    node.style.transform = el.rotation ? 'rotate(' + el.rotation + 'deg)' : '';
+  }
+
+  function updateOverlay() {
+    overlay.innerHTML = '';
+    var el = store.selectedElement();
+    if (!el) return;
+
+    var box = document.createElement('div');
+    box.className = 'sel-box';
+    box.style.left = (el.x * pxPerMm) + 'px';
+    box.style.top = (el.y * pxPerMm) + 'px';
+    box.style.width = Math.max(1, el.w * pxPerMm) + 'px';
+    box.style.height = Math.max(1, el.h * pxPerMm) + 'px';
+    if (el.rotation) box.style.transform = 'rotate(' + el.rotation + 'deg)';
+    box.style.transformOrigin = 'center center';
+
+    ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].forEach(function (handle) {
+      var h = document.createElement('div');
+      h.className = 'sel-handle';
+      h.dataset.handle = handle;
+      var x = handle.indexOf('w') >= 0 ? 0 : (handle.indexOf('e') >= 0 ? 100 : 50);
+      var y = handle.indexOf('n') >= 0 ? 0 : (handle.indexOf('s') >= 0 ? 100 : 50);
+      h.style.left = x + '%';
+      h.style.top = y + '%';
+      box.appendChild(h);
+    });
+
+    var rotate = document.createElement('div');
+    rotate.className = 'sel-rotate';
+    rotate.dataset.handle = 'rotate';
+    box.appendChild(rotate);
+
+    var size = document.createElement('div');
+    size.className = 'sel-size';
+    size.textContent = U.round(el.w, 1) + ' × ' + U.round(el.h, 1) + ' мм';
+    box.appendChild(size);
+
+    overlay.appendChild(box);
+  }
+
+  function pointerMm(event) {
+    var rect = stage.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left) / pxPerMm,
+      y: (event.clientY - rect.top) / pxPerMm
+    };
+  }
+
+  function snapValue(value, fine) {
+    var enabled = store.state.view.snap && !fine;
+    if (!enabled) return U.round(value, 2);
+    return U.round(Math.round(value * 2) / 2, 2);
+  }
+
+  function startDrag(event, mode, handle, el) {
+    if (event.button !== 0) return;
+    drag = {
+      mode: mode,
+      handle: handle,
+      pointerId: event.pointerId,
+      start: pointerMm(event),
+      startEl: { x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation },
+      el: el,
+      moved: false,
+      gesture: false
+    };
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    event.preventDefault();
+  }
+
+  function firstMove() {
+    if (!drag || drag.gesture) return;
+    drag.gesture = true;
+    store.beginGesture();
+  }
+
+  function onPointerMove(event) {
+    if (!drag) return;
+    var el = drag.el;
+    var p = pointerMm(event);
+    var dx = p.x - drag.start.x;
+    var dy = p.y - drag.start.y;
+
+    if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) drag.moved = true;
+    if (!drag.moved) return;
+    firstMove();
+
+    if (drag.mode === 'move') {
+      var t = store.active();
+      var nx = snapValue(drag.startEl.x + dx, event.shiftKey);
+      var ny = snapValue(drag.startEl.y + dy, event.shiftKey);
+      el.x = U.round(U.clamp(nx, -el.w + 1, t.widthMm - 1), 2);
+      el.y = U.round(U.clamp(ny, -el.h + 1, t.heightMm - 1), 2);
+      applyElementStyle(el);
+      updateOverlay();
+      return;
+    }
+
+    if (drag.mode === 'resize') {
+      resizeElement(event, p);
+      applyElementStyle(el);
+      updateOverlay();
+      return;
+    }
+
+    if (drag.mode === 'rotate') {
+      var cx = el.x + el.w / 2;
+      var cy = el.y + el.h / 2;
+      var angle = Math.atan2(p.y - cy, p.x - cx) * 180 / Math.PI + 90;
+      angle = ((angle % 360) + 360) % 360;
+      if (event.shiftKey) {
+        angle = Math.round(angle / 15) * 15;
+      } else {
+        [0, 90, 180, 270, 360].forEach(function (target) {
+          if (Math.abs(angle - target) < 2.5) angle = target % 360;
+        });
+        angle = Math.round(angle);
+      }
+      el.rotation = angle % 360;
+      applyElementStyle(el);
+      updateOverlay();
+    }
+  }
+
+  function resizeElement(event, p) {
+    var start = drag.startEl;
+    var handle = drag.handle;
+    var el = drag.el;
+    var sx = handle.indexOf('e') >= 0 ? 1 : (handle.indexOf('w') >= 0 ? -1 : 0);
+    var sy = handle.indexOf('s') >= 0 ? 1 : (handle.indexOf('n') >= 0 ? -1 : 0);
+
+    var angle = (start.rotation || 0) * Math.PI / 180;
+    var cos = Math.cos(angle);
+    var sin = Math.sin(angle);
+    var cx = start.x + start.w / 2;
+    var cy = start.y + start.h / 2;
+    var hw = start.w / 2;
+    var hh = start.h / 2;
+
+    var fx = cx + (-sx * hw) * cos - (-sy * hh) * sin;
+    var fy = cy + (-sx * hw) * sin + (-sy * hh) * cos;
+    var vx = p.x - fx;
+    var vy = p.y - fy;
+    var lx = vx * cos + vy * sin;
+    var ly = -vx * sin + vy * cos;
+
+    var newW = start.w;
+    var newH = start.h;
+    if (sx) newW = Math.max(el.type === 'line' ? 1 : 0.5, Math.abs(lx));
+    if (sy) newH = Math.max(el.type === 'line' ? 0.2 : 0.5, Math.abs(ly));
+
+    if (store.state.view.snap && !event.shiftKey) {
+      newW = Math.max(0.5, Math.round(newW * 2) / 2);
+      newH = Math.max(0.2, Math.round(newH * 2) / 2);
+    }
+
+    var t = store.active();
+    newW = Math.min(newW, t.widthMm * 2);
+    newH = Math.min(newH, t.heightMm * 2);
+
+    var ncx = fx + (sx * newW / 2) * cos - (sy * newH / 2) * sin;
+    var ncy = fy + (sx * newW / 2) * sin + (sy * newH / 2) * cos;
+
+    el.w = U.round(newW, 2);
+    el.h = U.round(newH, 2);
+    el.x = U.round(ncx - newW / 2, 2);
+    el.y = U.round(ncy - newH / 2, 2);
+  }
+
+  function onPointerUp() {
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerUp);
+
+    if (!drag) return;
+    var d = drag;
+    drag = null;
+    if (!d.moved) return;
+
+    if (d.gesture) store.endGesture();
+    else {
+      store.emit('template', store.active());
+      store.emit('selection', store.state.selectionId);
+    }
+    render();
+  }
+
+  function onStagePointerDown(event) {
+    if (event.button !== 0) return;
+    var t = store.active();
+    if (!t) return;
+
+    var handleEl = U.closest(event.target, '[data-handle]');
+    var el = store.selectedElement();
+
+    if (handleEl && el) {
+      var handle = handleEl.dataset.handle;
+      if (handle === 'rotate') startDrag(event, 'rotate', handle, el);
+      else startDrag(event, 'resize', handle, el);
+      return;
+    }
+
+    var node = U.closest(event.target, '[data-el-id]');
+    if (node) {
+      var id = node.dataset.elId;
+      if (store.state.selectionId !== id) store.selectElement(id);
+      var selected = store.selectedElement();
+      if (selected) startDrag(event, 'move', null, selected);
+      return;
+    }
+
+    store.selectElement(null);
+  }
+
+  function onStageDoubleClick(event) {
+    var node = U.closest(event.target, '[data-el-id]');
+    if (!node) return;
+    var id = node.dataset.elId;
+    store.selectElement(id);
+    if (SP.inspector && SP.inspector.focusPrimary) SP.inspector.focusPrimary();
+  }
+
+  function nudge(dx, dy) {
+    var el = store.selectedElement();
+    if (!el) return;
+    var t = store.active();
+    store.updateElement(el.id, {
+      x: U.round(U.clamp(el.x + dx, -el.w + 1, t.widthMm - 1), 2),
+      y: U.round(U.clamp(el.y + dy, -el.h + 1, t.heightMm - 1), 2)
+    }, { coalesce: 'nudge:' + el.id });
+  }
+
+  function init() {
+    area = document.getElementById('canvas-area');
+    stage = document.getElementById('canvas-stage');
+    labelHost = document.getElementById('canvas-label');
+    gridEl = document.getElementById('canvas-grid');
+    overlay = document.getElementById('selection-layer');
+    infoEl = document.getElementById('canvas-info');
+
+    document.getElementById('element-palette').addEventListener('click', function (event) {
+      var btn = U.closest(event.target, '[data-add]');
+      if (!btn) return;
+      var el = store.addElement(btn.dataset.add);
+      if (el) {
+        render();
+        setTimeout(function () {
+          if (SP.inspector && SP.inspector.focusPrimary) SP.inspector.focusPrimary();
+        }, 40);
+      }
+    });
+
+    stage.addEventListener('pointerdown', onStagePointerDown);
+    stage.addEventListener('dblclick', onStageDoubleClick);
+
+    store.on('template', scheduleRender);
+    store.on('selection', updateOverlay);
+    store.on('view', function () {
+      scheduleRender();
+      syncZoomSelect();
+    });
+
+    var zoomSelect = document.getElementById('zoom-select');
+    zoomSelect.addEventListener('change', function () {
+      store.setView({ zoom: zoomSelect.value === 'fit' ? 'fit' : Number(zoomSelect.value) });
+    });
+
+    document.getElementById('chk-grid').addEventListener('change', function (event) {
+      store.setView({ grid: event.target.checked });
+      render();
+    });
+    document.getElementById('chk-snap').addEventListener('change', function (event) {
+      store.setView({ snap: event.target.checked });
+    });
+
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        if (store.state.view.zoom === 'fit') render();
+      }, 120);
+    });
+
+    area.addEventListener('wheel', function (event) {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      var current = store.state.view.zoom === 'fit' ? scale : Number(store.state.view.zoom);
+      var next = U.clamp(current * (event.deltaY < 0 ? 1.1 : 0.9), 0.12, 6);
+      store.setView({ zoom: Math.round(next * 100) / 100 });
+      zoomSelect.value = 'fit';
+    }, { passive: false });
+
+    render();
+  }
+
+  function syncZoomSelect() {
+    var zoomSelect = document.getElementById('zoom-select');
+    if (!zoomSelect) return;
+    var value = store.state.view.zoom;
+    if (value === 'fit') zoomSelect.value = 'fit';
+    else if (Array.from(zoomSelect.options).some(function (o) { return o.value === String(value); })) {
+      zoomSelect.value = String(value);
+    } else {
+      zoomSelect.value = 'fit';
+    }
+  }
+
+  SP.designer = {
+    init: init,
+    render: render,
+    fit: function () { store.setView({ zoom: 'fit' }); render(); },
+    setZoom: function (value) { store.setView({ zoom: value }); render(); },
+    nudge: nudge,
+    syncZoomSelect: syncZoomSelect,
+    getScale: function () { return scale; }
+  };
+})(window);

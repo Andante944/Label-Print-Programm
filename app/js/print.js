@@ -1,0 +1,546 @@
+/* StickerPrint — экран данных, предпросмотр и печать */
+(function (global) {
+  'use strict';
+
+  var SP = global.SP = global.SP || {};
+  var U = SP.util;
+  var M = SP.model;
+  var store = SP.store;
+  var ui = SP.ui;
+
+  var sideEl = null;
+  var previewEl = null;
+  var previewSummaryEl = null;
+  var busy = false;
+  var sideMuted = false;
+  var previewTimer = null;
+
+  function esc(value) { return U.escapeHtml(value); }
+
+  function init() {
+    sideEl = document.getElementById('print-side');
+    previewEl = document.getElementById('preview');
+    previewSummaryEl = document.getElementById('preview-summary');
+
+    sideEl.addEventListener('click', onSideClick);
+    sideEl.addEventListener('change', onSideChange);
+    sideEl.addEventListener('input', onSideInput);
+
+    document.getElementById('btn-refresh-preview').addEventListener('click', function () {
+      renderPreview();
+    });
+
+    store.on('tab', function (tab) {
+      if (tab === 'print') {
+        renderSide();
+        renderPreview();
+        if (!store.state.printers.length) store.refreshPrinters();
+      }
+    });
+    store.on('printers', function () {
+      if (store.state.tab === 'print' && !sideMuted) renderSide();
+    });
+    store.on('template', function () {
+      if (store.state.tab === 'print' && !sideMuted) {
+        renderSide();
+        schedulePreview();
+      }
+    });
+    store.on('data', function () {
+      if (store.state.tab === 'print' && !sideMuted) schedulePreview();
+    });
+
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+      if (store.state.tab !== 'print') return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(renderPreview, 160);
+    });
+
+    renderSide();
+  }
+
+  function schedulePreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(renderPreview, 220);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Правая панель                                                       */
+  /* ------------------------------------------------------------------ */
+
+  function modeCards(t) {
+    var mode = t.printMode || 'thermal';
+    return '<div class="mode-cards">' +
+      '<button type="button" class="mode-card' + (mode !== 'sheet' ? ' is-active' : '') + '" data-action="set-mode" data-mode="thermal">' +
+      '<strong>Термо</strong><span>Рулон, одна этикетка на страницу</span></button>' +
+      '<button type="button" class="mode-card' + (mode === 'sheet' ? ' is-active' : '') + '" data-action="set-mode" data-mode="sheet">' +
+      '<strong>Лист A4</strong><span>Сетка наклеек на листе</span></button>' +
+      '</div>';
+  }
+
+  function printerSection() {
+    var printers = store.state.printers || [];
+    var selected = store.state.lastPrinter;
+    var options = printers.map(function (p) {
+      return '<option value="' + esc(p.name) + '"' + (p.name === selected ? ' selected' : '') + '>' +
+        esc(p.displayName || p.name) + (p.isDefault ? ' (по умолчанию)' : '') + '</option>';
+    }).join('');
+    if (!printers.length) options = '<option value="">Нет доступных принтеров</option>';
+    if (selected && printers.length && !printers.some(function (p) { return p.name === selected; })) {
+      options = '<option value="' + esc(selected) + '" selected>' + esc(selected) + ' — не найден</option>' + options;
+    }
+
+    var html = '<div class="printer-row">' +
+      '<select class="select" data-printer="1">' + options + '</select>' +
+      '<button type="button" class="icon-btn" data-action="refresh-printers" title="Обновить список принтеров">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>' +
+      '</button></div>';
+
+    if (!printers.length) {
+      html += '<div class="printer-empty">' +
+        (window.desktop
+          ? 'Принтеры не найдены. Установите принтер в Windows и нажмите обновить.'
+          : 'Печать доступна в настольном приложении StickerPrint. В браузере список принтеров недоступен.') +
+        '</div>';
+    }
+    return html;
+  }
+
+  function sheetSection(t) {
+    if (t.printMode !== 'sheet') return '';
+    var s = t.sheet;
+    var grid = SP.layout.grid(t, s);
+    return '<div class="side-section">' +
+      '<div class="side-title">Раскладка листа</div>' +
+      '<div class="side-meta"><span>Сетка</span><strong id="sheet-grid-val">' + grid.cols + ' × ' + grid.rows + ' = ' + grid.perPage + '</strong></div>' +
+      '<div class="insp-2col" style="margin-top:7px">' +
+      '<div><label class="mini-label">Колонок (0 авто)</label><input class="input compact" type="number" min="0" step="1" data-sheet-prop="cols" value="' + esc(s.cols) + '"></div>' +
+      '<div><label class="mini-label">Пропуск ячеек</label><input class="input compact" type="number" min="0" step="1" data-sheet-prop="skip" value="' + esc(s.skip) + '"></div>' +
+      '<div><label class="mini-label">Поле верх/низ</label><div class="nudge" style="gap:3px">' +
+      '<input class="input compact" type="number" min="0" step="0.5" data-sheet-prop="marginTop" value="' + esc(s.marginTop) + '" title="Сверху">' +
+      '<input class="input compact" type="number" min="0" step="0.5" data-sheet-prop="marginBottom" value="' + esc(s.marginBottom) + '" title="Снизу">' +
+      '</div></div>' +
+      '<div><label class="mini-label">Поле лево/право</label><div class="nudge" style="gap:3px">' +
+      '<input class="input compact" type="number" min="0" step="0.5" data-sheet-prop="marginLeft" value="' + esc(s.marginLeft) + '" title="Слева">' +
+      '<input class="input compact" type="number" min="0" step="0.5" data-sheet-prop="marginRight" value="' + esc(s.marginRight) + '" title="Справа">' +
+      '</div></div>' +
+      '<div><label class="mini-label">Зазор X / Y</label><div class="nudge" style="gap:3px">' +
+      '<input class="input compact" type="number" min="0" step="0.5" data-sheet-prop="gapX" value="' + esc(s.gapX) + '">' +
+      '<input class="input compact" type="number" min="0" step="0.5" data-sheet-prop="gapY" value="' + esc(s.gapY) + '">' +
+      '</div></div>' +
+      '<div><label class="mini-label">Бумага</label><div class="side-meta" style="padding:0"><strong>' + s.paperWidthMm + ' × ' + s.paperHeightMm + ' мм</strong></div></div>' +
+      '</div>' +
+      '<button type="button" class="btn btn-ghost" style="width:100%;margin-top:7px;height:26px;font-size:11.5px" data-action="edit-sheet">Настроить в дизайне</button>' +
+      '</div>';
+  }
+
+  function offsetsSection(t) {
+    return '<div class="side-section">' +
+      '<div class="side-title">Смещение печати</div>' +
+      '<div class="offset-grid">' +
+      '<div><label class="mini-label">X, мм</label><div class="nudge">' +
+      '<button type="button" data-action="offset" data-axis="x" data-delta="-0.5">−</button>' +
+      '<input class="input compact" type="number" step="0.1" data-offset="x" value="' + esc(t.offsets.x) + '">' +
+      '<button type="button" data-action="offset" data-axis="x" data-delta="0.5">+</button>' +
+      '</div></div>' +
+      '<div><label class="mini-label">Y, мм</label><div class="nudge">' +
+      '<button type="button" data-action="offset" data-axis="y" data-delta="-0.5">−</button>' +
+      '<input class="input compact" type="number" step="0.1" data-offset="y" value="' + esc(t.offsets.y) + '">' +
+      '<button type="button" data-action="offset" data-axis="y" data-delta="0.5">+</button>' +
+      '</div></div>' +
+      '</div>' +
+      '<div class="hint" style="margin-top:6px">Корректировка, если принтер сдвигает этикетку. Для A4 обычно 0.</div>' +
+      '</div>';
+  }
+
+  function renderSide() {
+    if (!sideEl) return;
+    var t = store.active();
+    if (!t) { sideEl.innerHTML = ''; return; }
+    var labels = store.totalCopies();
+    var mode = t.printMode || 'thermal';
+
+    var html = '';
+    html += '<div class="side-section"><div class="side-title">Режим печати</div>' + modeCards(t) + '</div>';
+    html += '<div class="side-section"><div class="side-title">Принтер</div>' + printerSection() + '</div>';
+    html += '<div class="side-section">' +
+      '<div class="side-title">Параметры</div>' +
+      '<div class="side-meta"><span>Этикетка</span><strong>' + t.widthMm + ' × ' + t.heightMm + ' мм</strong></div>' +
+      '<div class="side-meta"><span>Печать</span><strong>' + (mode === 'sheet' ? 'лист A4' : 'термо, по одной') + '</strong></div>' +
+      '<div class="side-meta"><span>Копий к печати</span><strong>' + labels + '</strong></div>' +
+      '<div class="side-meta"><span>Шаблон</span><strong>' + esc(t.name) + '</strong></div>' +
+      '</div>';
+    html += sheetSection(t);
+    html += offsetsSection(t);
+
+    html += '<div class="side-section">' +
+      '<div class="print-actions">' +
+      '<button type="button" class="btn btn-primary" data-action="print"' + (busy ? ' disabled' : '') + '>' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>' +
+      'Печать' + (labels ? ' (' + labels + ')' : '') + '</button>' +
+      '<button type="button" class="btn btn-soft" data-action="pdf"' + (busy ? ' disabled' : '') + '>' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3v11"/><path d="m8 10 4 4 4-4"/><path d="M5 20h14"/></svg>' +
+      'Сохранить PDF</button>' +
+      '</div>' +
+      (busy
+        ? '<div class="print-progress"><span class="spinner"></span><span>Отправка задания…</span></div>'
+        : '<div class="print-note">Печать без диалога на выбранный принтер. Масштаб 100%, поля 0.<br>Проверьте формат бумаги в драйвере принтера.</div>') +
+      '</div>';
+
+    sideEl.innerHTML = html;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Предпросмотр                                                        */
+  /* ------------------------------------------------------------------ */
+
+  function pageNode(t, page) {
+    var node = document.createElement('div');
+    node.style.position = 'relative';
+    node.style.width = page.widthMm + 'mm';
+    node.style.height = page.heightMm + 'mm';
+    node.style.background = '#ffffff';
+    node.style.overflow = 'hidden';
+    page.items.forEach(function (item) {
+      var label = SP.render.labelNode(t, item.values, { mode: 'print' });
+      label.style.position = 'absolute';
+      label.style.left = item.x + 'mm';
+      label.style.top = item.y + 'mm';
+      node.appendChild(label);
+    });
+    return node;
+  }
+
+  function wrapScaled(node, widthPx, heightPx, scale) {
+    var wrap = document.createElement('div');
+    wrap.className = 'preview-scale';
+    wrap.style.position = 'relative';
+    wrap.style.width = Math.max(1, widthPx * scale) + 'px';
+    wrap.style.height = Math.max(1, heightPx * scale) + 'px';
+    wrap.style.overflow = 'hidden';
+    wrap.style.background = '#fff';
+    node.style.transformOrigin = 'top left';
+    node.style.transform = 'scale(' + scale + ')';
+    wrap.appendChild(node);
+    return wrap;
+  }
+
+  function currentLabels(t) {
+    var rows = store.getRows().filter(function (r) { return U.number(r.copies, 0) > 0; });
+    if (!rows.length) return [];
+    return M.buildLabels(t, rows, { counterStart: store.counterStart() });
+  }
+
+  function renderPreview() {
+    if (!previewEl) return;
+    var t = store.active();
+    if (!t) { previewEl.innerHTML = ''; return; }
+    var labels;
+    try {
+      labels = currentLabels(t);
+    } catch (err) {
+      previewEl.innerHTML = '<div class="preview-empty">' + esc(err.message) + '</div>';
+      return;
+    }
+
+    if (!labels.length) {
+      previewEl.innerHTML = '<div class="preview-empty"><strong>Нет данных для печати</strong>Заполните таблицу и укажите количество копий. Или нажмите «Пример» внизу таблицы.</div>';
+      if (previewSummaryEl) previewSummaryEl.textContent = 'Нет этикеток';
+      return;
+    }
+
+    var mode = t.printMode || 'thermal';
+    var pages = SP.layout.buildPages(t, labels, { mode: mode, sheet: t.sheet, offsets: t.offsets });
+    if (previewSummaryEl) {
+      previewSummaryEl.textContent = labels.length + ' ' + plural(labels.length, ['этикетка', 'этикетки', 'этикеток']) +
+        ' · ' + pages.length + ' ' + plural(pages.length, ['страница', 'страницы', 'страниц']);
+
+      previewEl.innerHTML = '';
+      var avail = Math.max(240, previewEl.clientWidth - 40);
+
+      if (mode === 'sheet') {
+        var page = pages[0];
+        var pageW = page.widthMm * U.PX_PER_MM;
+        var pageH = page.heightMm * U.PX_PER_MM;
+        var scale = Math.min(1, avail / pageW, 500 / pageH);
+        var block = document.createElement('div');
+        block.className = 'preview-sheet';
+        block.appendChild(wrapScaled(pageNode(t, page), pageW, pageH, scale));
+        var caption = document.createElement('div');
+        caption.className = 'preview-caption';
+        caption.textContent = 'Лист 1 из ' + pages.length + ' · ' + SP.layout.summary(t, t.sheet);
+        block.appendChild(caption);
+        previewEl.appendChild(block);
+        if (pages.length > 1) {
+          var more = document.createElement('div');
+          more.className = 'preview-more';
+          more.textContent = 'Ещё ' + (pages.length - 1) + ' ' + plural(pages.length - 1, ['лист', 'листа', 'листов']) + ' будет напечатано';
+          previewEl.appendChild(more);
+        }
+      } else {
+        var shown = labels.slice(0, 8);
+        shown.forEach(function (values, index) {
+          var blockT = document.createElement('div');
+          blockT.className = 'preview-block';
+          var w = t.widthMm * U.PX_PER_MM;
+          var h = t.heightMm * U.PX_PER_MM;
+          var s = Math.min(1.15, 190 / w, 150 / h);
+          blockT.appendChild(wrapScaled(SP.render.labelNode(t, values, { mode: 'print' }), w, h, s));
+          var cap = document.createElement('div');
+          cap.className = 'preview-caption';
+          cap.textContent = '№ ' + (index + 1);
+          blockT.appendChild(cap);
+          previewEl.appendChild(blockT);
+        });
+        if (labels.length > shown.length) {
+          var moreT = document.createElement('div');
+          moreT.className = 'preview-more';
+          moreT.textContent = '… и ещё ' + (labels.length - shown.length) + ' ' + plural(labels.length - shown.length, ['этикетка', 'этикетки', 'этикеток']);
+          previewEl.appendChild(moreT);
+        }
+      }
+    }
+  }
+
+  function plural(n, forms) {
+    var abs = Math.abs(n) % 100;
+    var last = abs % 10;
+    if (abs > 10 && abs < 20) return forms[2];
+    if (last > 1 && last < 5) return forms[1];
+    if (last === 1) return forms[0];
+    return forms[2];
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Действия панели                                                     */
+  /* ------------------------------------------------------------------ */
+
+  function onSideClick(event) {
+    var actionEl = U.closest(event.target, '[data-action]');
+    if (!actionEl) return;
+    var action = actionEl.dataset.action;
+    var t = store.active();
+    if (!t) return;
+
+    if (action === 'set-mode') {
+      sideMuted = true;
+      try {
+        store.mutate(function (tpl) { tpl.printMode = actionEl.dataset.mode; });
+      } finally {
+        sideMuted = false;
+      }
+      renderSide();
+      renderPreview();
+    } else if (action === 'refresh-printers') {
+      store.refreshPrinters().then(function (list) {
+        ui.toast(list.length ? 'Принтеров найдено: ' + list.length : 'Принтеры не найдены', list.length ? 'ok' : 'warn');
+      });
+    } else if (action === 'offset') {
+      var axis = actionEl.dataset.axis;
+      var delta = Number(actionEl.dataset.delta);
+      store.mutate(function (tpl) {
+        tpl.offsets[axis] = U.round(U.number(tpl.offsets[axis], 0) + delta, 2);
+      }, { coalesce: 'print-offset:' + axis });
+      var input = sideEl.querySelector('[data-offset="' + axis + '"]');
+      if (input) input.value = t.offsets[axis];
+      schedulePreview();
+    } else if (action === 'print') {
+      printNow();
+    } else if (action === 'pdf') {
+      pdfNow();
+    } else if (action === 'edit-sheet') {
+      store.selectElement(null);
+      store.setTab('design');
+    }
+  }
+
+  function onSideChange(event) {
+    var select = event.target;
+    if (select.dataset && select.dataset.printer) {
+      store.setLastPrinter(select.value);
+      schedulePreview();
+    }
+  }
+
+  function onSideInput(event) {
+    var input = event.target;
+    if (!input.dataset) return;
+    var t = store.active();
+    if (!t) return;
+
+    if (input.dataset.sheetProp) {
+      var prop = input.dataset.sheetProp;
+      var value = Math.max(0, U.number(input.value, 0));
+      if (prop === 'skip') {
+        var currentGrid = SP.layout.grid(t, t.sheet);
+        value = Math.min(value, currentGrid.perPage - 1);
+        input.value = value;
+      }
+      sideMuted = true;
+      try {
+        store.mutate(function (tpl) {
+          tpl.sheet[prop] = prop === 'cols' || prop === 'skip' ? Math.round(value) : value;
+        }, { coalesce: 'sheet-side:' + prop });
+      } finally {
+        sideMuted = false;
+      }
+      var gridEl = sideEl.querySelector('#sheet-grid-val');
+      if (gridEl) {
+        var gridNow = SP.layout.grid(t, t.sheet);
+        gridEl.textContent = gridNow.cols + ' × ' + gridNow.rows + ' = ' + gridNow.perPage;
+      }
+      schedulePreview();
+      return;
+    }
+
+    if (input.dataset.offset) {
+      var axis = input.dataset.offset;
+      var val = U.number(input.value, 0);
+      sideMuted = true;
+      try {
+        store.mutate(function (tpl) { tpl.offsets[axis] = val; }, { coalesce: 'offset-input:' + axis });
+      } finally {
+        sideMuted = false;
+      }
+      schedulePreview();
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Печать                                                              */
+  /* ------------------------------------------------------------------ */
+
+  function setBusy(value) {
+    busy = value;
+    renderSide();
+  }
+
+  function buildJobOrExplain() {
+    var t = store.active();
+    if (!t) throw new Error('Нет активного шаблона');
+    return store.buildJob(t.printMode || 'thermal');
+  }
+
+  function showProblems(problems, job) {
+    var list = '<ul>' + problems.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>';
+    ui.modal({
+      title: 'Нельзя отправить на печать',
+      width: 'narrow',
+      body: '<div class="modal-message"><p>Исправьте следующее:</p>' + list + '</div>',
+      actions: [
+        { label: 'Открыть дизайн', onClick: function () { store.setTab('design'); } },
+        { label: 'Понятно', kind: 'primary' }
+      ]
+    });
+  }
+
+  function showPrintError(message, job) {
+    var body = '<div class="modal-message"><p><b>Принтер вернул ошибку:</b></p><p>' + esc(message) + '</p>' +
+      '<p>Что проверить:</p><ul>' +
+      '<li>Принтер включён, подключён и не в паузе.</li>' +
+      '<li>В драйвере принтера задан формат ' + (job ? job.pageSizeMm.width + ' × ' + job.pageSizeMm.height + ' мм' : 'бумаги') + ' и поля 0.</li>' +
+      '<li>Для термопринтеров нужен родной драйвер (Zebra, TSC, Xprinter), а не универсальный.</li>' +
+      '<li>Масштаб печати — 100%, без «вписать в страницу».</li>' +
+      '</ul></div>';
+    ui.modal({
+      title: 'Ошибка печати',
+      width: 'narrow',
+      body: body,
+      actions: [{ label: 'Закрыть', kind: 'primary' }]
+    });
+  }
+
+  async function printNow() {
+    if (busy) return;
+    var job;
+    try {
+      job = buildJobOrExplain();
+    } catch (err) {
+      ui.toast(err.message, 'error');
+      return;
+    }
+
+    if (!window.desktop || !window.desktop.printJob) {
+      ui.modal({
+        title: 'Печать в приложении',
+        width: 'narrow',
+        body: '<div class="modal-message"><p>Печать работает в настольном приложении StickerPrint. Запустите <b>StickerPrint</b> (start.bat или установленное приложение) и повторите.</p></div>',
+        actions: [{ label: 'Понятно', kind: 'primary' }]
+      });
+      return;
+    }
+
+    var problems = store.validateJob(job);
+    if (problems.length) {
+      showProblems(problems, job);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      var result = await window.desktop.printJob(job);
+      if (!result || !result.ok) {
+        showPrintError(result && result.error ? result.error : 'Неизвестная ошибка', job);
+      } else {
+        ui.toast('Отправлено на печать: ' + job.labelCount + ' ' + plural(job.labelCount, ['этикетка', 'этикетки', 'этикеток']), 'ok');
+        if (result.warning) ui.toast(result.warning, 'warn');
+      }
+    } catch (err) {
+      showPrintError(err.message || String(err), job);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function pdfNow() {
+    if (busy) return;
+    var job;
+    try {
+      job = buildJobOrExplain();
+    } catch (err) {
+      ui.toast(err.message, 'error');
+      return;
+    }
+
+    if (!window.desktop || !window.desktop.exportPdf) {
+      ui.modal({
+        title: 'PDF в приложении',
+        width: 'narrow',
+        body: '<div class="modal-message"><p>Сохранение PDF работает в настольном приложении StickerPrint.</p></div>',
+        actions: [{ label: 'Понятно', kind: 'primary' }]
+      });
+      return;
+    }
+
+    var problems = store.validateJob(job).filter(function (p) { return p.indexOf('принтер') < 0 && p.indexOf('Принтер') < 0; });
+    if (problems.length) {
+      showProblems(problems, job);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      var result = await window.desktop.exportPdf(job);
+      if (result && result.canceled) return;
+      if (!result || !result.ok) {
+        showPrintError(result && result.error ? result.error : 'Не удалось сохранить PDF', job);
+      } else {
+        ui.toast('PDF сохранён: ' + result.path, 'ok', { timeout: 7000 });
+      }
+    } catch (err) {
+      ui.toast('Не удалось сохранить PDF: ' + err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  SP.print = {
+    init: init,
+    renderSide: renderSide,
+    renderPreview: renderPreview,
+    schedulePreview: schedulePreview,
+    printNow: printNow,
+    pdfNow: pdfNow
+  };
+})(window);

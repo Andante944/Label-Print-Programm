@@ -1,0 +1,58 @@
+{
+  "name": "sticker-print",
+  "version": "0.1.0",
+  "description": "StickerPrint — простая программа для дизайна и печати стикеров (упрощённый BarTender)",
+  "main": "electron/main.js",
+  "author": "Etichete",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "electron .",
+    "check": "node scripts/check.js",
+    "smoke": "set STICKER_SMOKE=1&& electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.0",
+    "jsbarcode": "^3.12.1",
+    "qrcode-generator": "^1.4.4"
+  },
+  "build": {
+    "appId": "eu.etichete.stickerprint",
+    "productName": "StickerPrint",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "app/**/*",
+      "build/icon.png",
+      "THIRD-PARTY-NOTICES.md",
+      "package.json",
+      "!**/*.map"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "StickerPrint-Setup-${version}.${ext}",
+      "shortcutName": "StickerPrint"
+    },
+    "portable": {
+      "artifactName": "StickerPrint-Portable-${version}.${ext}"
+    }
+  }
+}

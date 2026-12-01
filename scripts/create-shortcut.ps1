@@ -57,7 +57,7 @@ if ($exe) {
   $shortcut.TargetPath = $exe
   $shortcut.WorkingDirectory = Split-Path -Parent $exe
   $shortcut.Arguments = ""
-  $shortcut.IconLocation = if ($icon) { "$icon,0" } else { "$exe,0" }
+  $shortcut.IconLocation = "$exe,0"
   Write-Host "Shortcut created: $linkPath"
   Write-Host "  -> $exe"
 } else {

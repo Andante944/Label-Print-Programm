@@ -497,6 +497,16 @@
     t.elements.push(M.factory('ellipse', { x: 62, y: 76, w: 34, h: 20, fill: '#ffffff', stroke: '#c0392b', strokeWidthMm: 0.5 }));
     t.elements.push(M.factory('line', { x: 4, y: 100, w: 92, h: 0.5, color: '#111111' }));
     t.elements.push(M.factory('text', { x: 4, y: 108, w: 92, h: 20, text: '{{price}}', fontSizePt: 26, bold: true }));
+    t.elements.push(M.factory('table', {
+      x: 4, y: 130, w: 92, h: 16,
+      rows: 3, cols: 2,
+      cells: [
+        ['Товар', '{{name}}'],
+        ['Цена', '{{price}}'],
+        ['Код', '{{sku}}']
+      ],
+      fontSizePt: 6, paddingMm: 0.6
+    }));
 
     var values = M.buildLabels(t, [{
       id: 'smoke-all',

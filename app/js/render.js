@@ -255,6 +255,63 @@
     return node;
   }
 
+  function tableNode(el, values, units) {
+    var node = document.createElement('div');
+    var rows = Math.max(1, Math.round(el.rows || 1));
+    var cols = Math.max(1, Math.round(el.cols || 1));
+    node.style.display = 'grid';
+    node.style.gridTemplateColumns = 'repeat(' + cols + ', 1fr)';
+    node.style.gridTemplateRows = 'repeat(' + rows + ', 1fr)';
+    node.style.boxSizing = 'border-box';
+    node.style.overflow = 'hidden';
+    node.style.fontFamily = '"' + (el.fontFamily || 'Arial') + '", Arial, sans-serif';
+    node.style.fontSize = units.font(el.fontSizePt || 7.5);
+    node.style.color = el.color || '#111111';
+    node.style.lineHeight = String(el.lineHeight || 1.1);
+    node.style.background = el.cellBg && el.cellBg !== 'transparent' ? el.cellBg : 'transparent';
+
+    if (el.showBorders !== false) {
+      node.style.border = units.border(el.borderWidthMm || 0) + ' solid ' + (el.borderColor || '#333333');
+    }
+
+    var align = el.align || 'left';
+    var valign = el.valign || 'middle';
+    var justify = align === 'center' ? 'center' : (align === 'right' ? 'flex-end' : 'flex-start');
+    var alignItems = valign === 'top' ? 'flex-start' : (valign === 'bottom' ? 'flex-end' : 'center');
+
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        var cell = document.createElement('div');
+        cell.style.boxSizing = 'border-box';
+        cell.style.minWidth = '0';
+        cell.style.display = 'flex';
+        cell.style.alignItems = alignItems;
+        cell.style.justifyContent = justify;
+        cell.style.textAlign = align;
+        cell.style.padding = units.len(el.paddingMm || 0);
+        cell.style.overflow = 'hidden';
+        cell.style.whiteSpace = 'pre-wrap';
+        cell.style.wordBreak = 'break-word';
+        cell.style.lineHeight = String(el.lineHeight || 1.1);
+
+        var isHeader = el.headerRow !== false && r === 0;
+        cell.style.background = isHeader && el.headerBg ? el.headerBg : 'transparent';
+        if (isHeader && el.headerBold !== false) cell.style.fontWeight = '700';
+
+        if (el.showBorders !== false) {
+          var border = units.border(el.borderWidthMm || 0) + ' solid ' + (el.borderColor || '#333333');
+          if (c < cols - 1) cell.style.borderRight = border;
+          if (r < rows - 1) cell.style.borderBottom = border;
+        }
+
+        var row = el.cells && el.cells[r] ? el.cells[r] : [];
+        cell.textContent = M.resolve(row[c] == null ? '' : row[c], values);
+        node.appendChild(cell);
+      }
+    }
+    return node;
+  }
+
   R.elementNode = function (el, template, values, opts) {
     var o = opts || {};
     var units = unitFactory(o.mode === 'print' ? 'print' : 'screen', o.scale || 1);
@@ -266,6 +323,7 @@
       case 'rect':
       case 'ellipse': node = shapeNode(el, units); break;
       case 'line': node = lineNode(el, units); break;
+      case 'table': node = tableNode(el, values, units); break;
       default: node = textNode(el, values, units);
     }
     node.classList.add('sp-el', 'sp-el-' + el.type);

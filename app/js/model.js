@@ -63,7 +63,8 @@
     image: 'Изображение',
     rect: 'Прямоугольник',
     ellipse: 'Овал',
-    line: 'Линия'
+    line: 'Линия',
+    table: 'Таблица'
   };
 
   var DESIGNER_SAMPLES = {
@@ -162,6 +163,32 @@
     }, patch || {}));
   }
 
+  function tableElement(patch) {
+    return baseElement('table', Object.assign({
+      rows: 3,
+      cols: 2,
+      cells: [
+        ['Параметр', 'Значение'],
+        ['Товар', '{{name}}'],
+        ['Цена', '{{price}}']
+      ],
+      fontFamily: 'Arial',
+      fontSizePt: 7.5,
+      color: '#111111',
+      align: 'left',
+      valign: 'middle',
+      lineHeight: 1.1,
+      paddingMm: 1,
+      showBorders: true,
+      borderColor: '#333333',
+      borderWidthMm: 0.2,
+      headerRow: true,
+      headerBold: true,
+      headerBg: '#eef1f5',
+      cellBg: 'transparent'
+    }, patch || {}));
+  }
+
   function factory(type, patch) {
     switch (type) {
       case 'text': return textElement(patch);
@@ -171,6 +198,7 @@
       case 'rect': return rectElement(patch);
       case 'ellipse': return ellipseElement(patch);
       case 'line': return lineElement(patch);
+      case 'table': return tableElement(patch);
       default: return textElement(patch);
     }
   }
@@ -430,6 +458,35 @@
       el.thicknessMm = U.clamp(U.number(raw.thicknessMm, 0.3), 0.05, 20);
       el.h = U.clamp(el.h, 0.2, 1000);
     }
+    if (type === 'table') {
+      el.rows = U.clamp(Math.round(U.number(raw.rows, 3)), 1, 20);
+      el.cols = U.clamp(Math.round(U.number(raw.cols, 2)), 1, 10);
+      var sourceCells = Array.isArray(raw.cells) ? raw.cells : [];
+      var cells = [];
+      for (var r = 0; r < el.rows; r++) {
+        var sourceRow = Array.isArray(sourceCells[r]) ? sourceCells[r] : [];
+        var row = [];
+        for (var c = 0; c < el.cols; c++) {
+          row.push(String(sourceRow[c] == null ? '' : sourceRow[c]));
+        }
+        cells.push(row);
+      }
+      el.cells = cells;
+      el.fontSizePt = U.clamp(U.number(raw.fontSizePt, 7.5), 3, 72);
+      el.lineHeight = U.clamp(U.number(raw.lineHeight, 1.1), 0.7, 3);
+      el.paddingMm = U.clamp(U.number(raw.paddingMm, 1), 0, 10);
+      el.borderWidthMm = U.clamp(U.number(raw.borderWidthMm, 0.2), 0, 5);
+      el.align = ['left', 'center', 'right'].indexOf(raw.align) >= 0 ? raw.align : 'left';
+      el.valign = ['top', 'middle', 'bottom'].indexOf(raw.valign) >= 0 ? raw.valign : 'middle';
+      el.showBorders = raw.showBorders !== false;
+      el.headerRow = raw.headerRow !== false;
+      el.headerBold = raw.headerBold !== false;
+      el.headerBg = raw.headerBg || '#eef1f5';
+      el.cellBg = raw.cellBg || 'transparent';
+      el.fontFamily = raw.fontFamily || 'Arial';
+      el.color = raw.color || '#111111';
+      el.borderColor = raw.borderColor || '#333333';
+    }
     return el;
   }
 
@@ -577,6 +634,7 @@
   }
 
   function elementLabel(el) {
+    if (el.type === 'table') return 'Таблица ' + el.rows + ' × ' + el.cols;
     if (el.type === 'text') {
       var source = el.html && el.html.trim() ? U.htmlToText(el.html) : String(el.text || '');
       var text = source.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, function (m, key) {

@@ -1175,7 +1175,7 @@ async function smokePrint(payload, outDir, baseName) {
   const printWin = await renderPrintJob(payload);
   try {
     const domInfo = await printWin.webContents.executeJavaScript(
-      '(() => { const p = document.querySelectorAll(".print-page"); const f = p[0]; const q = (s) => document.querySelectorAll(s).length; const r = f ? f.getBoundingClientRect() : null; return { pages: p.length, width: f ? f.style.width : "", height: f ? f.style.height : "", texts: q(".sp-el-text"), barcodes: q(".sp-el-barcode svg"), qrs: q(".sp-el-qr svg"), images: q(".sp-el-image img"), rects: q(".sp-el-rect"), ellipses: q(".sp-el-ellipse"), lines: q(".sp-el-line"), richBold: q(".sp-el-text b, .sp-el-text strong"), richColor: q(".sp-el-text span[style*=color]"), renderedWidth: r ? Math.round(r.width) : 0, renderedHeight: r ? Math.round(r.height) : 0 }; })()'
+      '(() => { const p = document.querySelectorAll(".print-page"); const f = p[0]; const q = (s) => document.querySelectorAll(s).length; const r = f ? f.getBoundingClientRect() : null; return { pages: p.length, width: f ? f.style.width : "", height: f ? f.style.height : "", texts: q(".sp-el-text"), barcodes: q(".sp-el-barcode svg"), qrs: q(".sp-el-qr svg"), images: q(".sp-el-image img"), rects: q(".sp-el-rect"), ellipses: q(".sp-el-ellipse"), lines: q(".sp-el-line"), tables: q(".sp-el-table"), tableCells: q(".sp-el-table > div"), richBold: q(".sp-el-text b, .sp-el-text strong"), richColor: q(".sp-el-text span[style*=color]"), renderedWidth: r ? Math.round(r.width) : 0, renderedHeight: r ? Math.round(r.height) : 0 }; })()'
     );
     const size = pageSizeInchesOf(payload);
     const pdf = await printWin.webContents.printToPDF({
@@ -1200,6 +1200,8 @@ async function smokePrint(payload, outDir, baseName) {
         rects: domInfo.rects,
         ellipses: domInfo.ellipses,
         lines: domInfo.lines,
+        tables: domInfo.tables,
+        tableCells: domInfo.tableCells,
         richBold: domInfo.richBold,
         richColor: domInfo.richColor
       },
@@ -1411,15 +1413,19 @@ async function runBarcodeDragSmoke(win, outDir) {
   await win.webContents.executeJavaScript('SP.store.undo(); SP.designer.render();');
   await delay(100);
 
-  const dx = mid ? mid.node.x - start.node.x : 0;
-  const sdx = mid && mid.svg ? mid.svg.x - start.svg.x : null;
-  const bdx = mid && mid.box ? mid.box.x - (start.node.x) : null;
+  const endDx = end ? end.ex - start.x : 0;
+  const endDy = end ? end.ey - start.y : 0;
+  const endNodeDx = end ? end.node.x - start.node.x : 0;
+  const endSvgDx = end && end.svg ? end.svg.x - start.svg.x : 0;
+  const endBoxDx = end && end.box ? end.box.x - end.node.x : 0;
   return {
-    ok: !!mid && !!end && mid.ex > start.x + 1 && !!mid.svg && Math.abs(sdx - dx) < 1.5 && Math.abs(mid.svg.x - mid.node.x - (start.svg.x - start.node.x)) < 2,
+    ok: !!end && Math.abs(endDx) > 1 && Math.abs(endDy) > 0.5 &&
+      Math.abs(endSvgDx - endNodeDx) < 1.5 &&
+      Math.abs(endBoxDx) < 1.5,
     start,
     mid,
     end,
-    delta: { node: dx, svg: sdx, box: bdx }
+    delta: { node: endNodeDx, svg: endSvgDx, box: endBoxDx, modelX: endDx, modelY: endDy }
   };
 }
 
@@ -1871,6 +1877,31 @@ async function runSmoke(win) {
     errors.push('rich-text: ' + err.message);
   }
 
+  try {
+    const tableOutcome = await win.webContents.executeJavaScript(`(() => {
+      try {
+        SP.store.setTab('design');
+        SP.store.addElement('table');
+        SP.inspector.render();
+        SP.designer.render();
+        const button = document.querySelector('[data-action="edit-table"]');
+        if (!button) return 'ERR: no edit-table button';
+        button.click();
+        return 'ok';
+      } catch (err) {
+        return 'ERR: ' + (err && (err.stack || err.message) || err);
+      }
+    })()`);
+    if (tableOutcome !== 'ok') errors.push('table-editor: ' + tableOutcome);
+    await delay(450);
+    const tableShot = await win.webContents.capturePage();
+    fs.writeFileSync(path.join(outDir, 'app-table.png'), tableShot.toPNG());
+    await win.webContents.executeJavaScript('(() => { const b = document.querySelector(".modal-close"); if (b) b.click(); SP.store.undo(); SP.inspector.render(); SP.designer.render(); return true; })()');
+    await delay(150);
+  } catch (err) {
+    errors.push('table-editor: ' + err.message);
+  }
+
   const summary = {
     renderer: report,
     thermal,
@@ -1895,6 +1926,8 @@ async function runSmoke(win) {
     allElements.counts.qrs >= 1 &&
     allElements.counts.images >= 1 &&
     allElements.counts.barcodes >= 1 &&
+    allElements.counts.tables >= 1 &&
+    allElements.counts.tableCells >= 6 &&
     allElements.counts.richBold >= 1 &&
     allElements.counts.richColor >= 1 &&
     mouse.ok &&

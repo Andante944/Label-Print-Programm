@@ -179,7 +179,7 @@
 
   function layersSection(t, selectedId) {
     var items = t.elements.slice().reverse().map(function (el) {
-      var glyph = { text: 'T', barcode: '▮', qr: '▦', image: '◧', rect: '▭', ellipse: '◯', line: '─' }[el.type] || '•';
+      var glyph = { text: 'T', barcode: '▮', qr: '▦', image: '◧', rect: '▭', ellipse: '◯', line: '─', table: '▥' }[el.type] || '•';
       return '<div class="layer-item' + (el.id === selectedId ? ' is-active' : '') + (el.hidden ? ' is-hidden-el' : '') + '" data-action="select-layer" data-id="' + esc(el.id) + '">' +
         '<span class="layer-type">' + glyph + '</span>' +
         '<span class="layer-name">' + esc(M.elementLabel(el)) + '</span>' +
@@ -240,6 +240,7 @@
     else if (el.type === 'image') html += imageProps(el);
     else if (el.type === 'rect' || el.type === 'ellipse') html += shapeProps(el);
     else if (el.type === 'line') html += lineProps(el);
+    else if (el.type === 'table') html += tableProps(t, el);
 
     html += layersSection(t, el.id);
     return html;
@@ -364,6 +365,41 @@
         ? '<div class="hint" style="color:#b23a2c">В значении штрихкода нет <code>{{serial}}</code> — серия не подставится. Добавьте его в «Значение», например <code>460{{serial}}</code>.</div>'
         : '') +
       '<div class="hint">Пример: От 20, До 10, Шаг -1, Копий 10 → номера 20…10 по 10 копий. <code>{{serial}}</code> можно использовать и в тексте.</div>'
+    );
+  }
+
+  function tableProps(t, el) {
+    var fonts = M.FONTS.map(function (f) { return { value: f.id, label: f.name }; });
+    return section('Таблица',
+      '<div class="insp-actions" style="margin-bottom:9px">' +
+      '<button type="button" class="btn btn-primary" data-action="edit-table">Редактировать таблицу…</button>' +
+      '</div>' +
+      '<div class="hint" style="margin-top:0">Строк: <b>' + el.rows + '</b>, колонок: <b>' + el.cols + '</b>. ' +
+      'В ячейках работают поля <code>{{name}}</code>, <code>{{price}}</code>, <code>{{serial}}</code>.</div>' +
+      '<div class="insp-row"><label>Гарнитура</label><select class="select" data-scope="element" data-prop="fontFamily">' + options(fonts, el.fontFamily) + '</select></div>' +
+      '<div class="insp-row"><label>Размер</label><div class="unit-input"><input class="input" type="number" min="3" max="72" step="0.5" value="' + esc(el.fontSizePt) + '" data-scope="element" data-prop="fontSizePt" data-type="number"><span class="unit">pt</span></div></div>' +
+      '<div class="insp-row"><label>По ширине</label><div class="seg-mini">' +
+      '<button type="button" data-action="set-align" data-value="left" class="' + (el.align === 'left' ? 'is-active' : '') + '">Слева</button>' +
+      '<button type="button" data-action="set-align" data-value="center" class="' + (el.align === 'center' ? 'is-active' : '') + '">Центр</button>' +
+      '<button type="button" data-action="set-align" data-value="right" class="' + (el.align === 'right' ? 'is-active' : '') + '">Справа</button>' +
+      '</div></div>' +
+      '<div class="insp-row"><label>По высоте</label><div class="seg-mini">' +
+      '<button type="button" data-action="set-valign" data-value="top" class="' + (el.valign === 'top' ? 'is-active' : '') + '">Верх</button>' +
+      '<button type="button" data-action="set-valign" data-value="middle" class="' + (el.valign === 'middle' ? 'is-active' : '') + '">Центр</button>' +
+      '<button type="button" data-action="set-valign" data-value="bottom" class="' + (el.valign === 'bottom' ? 'is-active' : '') + '">Низ</button>' +
+      '</div></div>' +
+      '<div class="insp-2col" style="margin-bottom:7px">' +
+      numBox('Отступ', 'element', 'paddingMm', el.paddingMm, 0.2, 'мм', 'min="0" max="10"') +
+      numBox('Межстроч.', 'element', 'lineHeight', el.lineHeight, 0.05, '') +
+      '</div>' +
+      colorRow('Цвет текста', 'element', 'color', el.color) +
+      '<label class="check" style="margin:7px 0"><input type="checkbox" data-scope="element" data-prop="headerRow"' + (el.headerRow ? ' checked' : '') + '><span>Заголовок в первой строке</span></label>' +
+      '<label class="check" style="margin:0 0 7px"><input type="checkbox" data-scope="element" data-prop="headerBold"' + (el.headerBold ? ' checked' : '') + '><span>Жирный заголовок</span></label>' +
+      colorRow('Фон заголовка', 'element', 'headerBg', el.headerBg) +
+      colorRow('Фон ячеек', 'element', 'cellBg', el.cellBg) +
+      '<label class="check" style="margin:7px 0"><input type="checkbox" data-scope="element" data-prop="showBorders"' + (el.showBorders ? ' checked' : '') + '><span>Границы</span></label>' +
+      colorRow('Цвет границ', 'element', 'borderColor', el.borderColor) +
+      '<div class="insp-row"><label>Толщина</label><div class="unit-input"><input class="input" type="number" min="0" max="5" step="0.1" value="' + esc(el.borderWidthMm) + '" data-scope="element" data-prop="borderWidthMm" data-type="number"><span class="unit">мм</span></div></div>'
     );
   }
 
@@ -643,6 +679,9 @@
       case 'page-setup':
         if (SP.pageSetup) SP.pageSetup.open();
         break;
+      case 'edit-table':
+        if (el && el.type === 'table') openTableEditor(el);
+        break;
       case 'pick-image':
         pickImage(el);
         break;
@@ -816,6 +855,162 @@
     saveRichHtml(editor);
     rememberRichSelection();
     return true;
+  }
+
+  function openTableEditor(el) {
+    if (!el || el.type !== 'table') return;
+    var rows = U.clamp(Math.round(U.number(el.rows, 3)), 1, 20);
+    var cols = U.clamp(Math.round(U.number(el.cols, 2)), 1, 10);
+    var cells = [];
+    for (var r = 0; r < rows; r++) {
+      var source = el.cells && el.cells[r] ? el.cells[r] : [];
+      var line = [];
+      for (var c = 0; c < cols; c++) line.push(String(source[c] == null ? '' : source[c]));
+      cells.push(line);
+    }
+
+    var body = document.createElement('div');
+    body.className = 'table-editor-wrap';
+    body.innerHTML =
+      '<div class="table-editor-controls">' +
+      '<button type="button" class="btn btn-soft" data-table-action="add-row">+ Строка</button>' +
+      '<button type="button" class="btn btn-soft" data-table-action="add-col">+ Колонка</button>' +
+      '<span class="table-editor-dims" id="table-editor-dims"></span>' +
+      '<span class="hint" style="margin:0">Ячейки: текст и поля, например <code>{{name}}</code></span>' +
+      '</div>' +
+      '<div class="table-editor-scroll" id="table-editor-grid"></div>';
+
+    var gridHost = body.querySelector('#table-editor-grid');
+    var dims = body.querySelector('#table-editor-dims');
+
+    function ensureCells() {
+      while (cells.length < rows) cells.push([]);
+      cells.length = rows;
+      for (var rr = 0; rr < rows; rr++) {
+        if (!Array.isArray(cells[rr])) cells[rr] = [];
+        while (cells[rr].length < cols) cells[rr].push('');
+        cells[rr].length = cols;
+      }
+    }
+
+    function renderGrid() {
+      ensureCells();
+      dims.textContent = rows + ' × ' + cols;
+      gridHost.innerHTML = '';
+      var table = document.createElement('table');
+      table.className = 'table-editor';
+
+      var thead = document.createElement('thead');
+      var headRow = document.createElement('tr');
+      var corner = document.createElement('th');
+      corner.className = 'table-editor-corner';
+      corner.textContent = '№';
+      headRow.appendChild(corner);
+
+      for (var cc = 0; cc < cols; cc++) {
+        var th = document.createElement('th');
+        var label = document.createElement('span');
+        label.textContent = 'Колонка ' + (cc + 1);
+        th.appendChild(label);
+        if (cols > 1) {
+          var removeCol = document.createElement('button');
+          removeCol.type = 'button';
+          removeCol.className = 'table-editor-remove';
+          removeCol.dataset.tableAction = 'remove-col';
+          removeCol.dataset.index = String(cc);
+          removeCol.title = 'Удалить колонку';
+          removeCol.textContent = '×';
+          th.appendChild(removeCol);
+        }
+        headRow.appendChild(th);
+      }
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      var tbody = document.createElement('tbody');
+      for (var rr = 0; rr < rows; rr++) {
+        var tr = document.createElement('tr');
+        var rowHead = document.createElement('th');
+        rowHead.className = 'table-editor-row-head';
+        var rowLabel = document.createElement('span');
+        rowLabel.textContent = String(rr + 1);
+        rowHead.appendChild(rowLabel);
+        if (rows > 1) {
+          var removeRow = document.createElement('button');
+          removeRow.type = 'button';
+          removeRow.className = 'table-editor-remove';
+          removeRow.dataset.tableAction = 'remove-row';
+          removeRow.dataset.index = String(rr);
+          removeRow.title = 'Удалить строку';
+          removeRow.textContent = '×';
+          rowHead.appendChild(removeRow);
+        }
+        tr.appendChild(rowHead);
+
+        for (var cc2 = 0; cc2 < cols; cc2++) {
+          var td = document.createElement('td');
+          var area = document.createElement('textarea');
+          area.className = 'table-editor-cell';
+          area.rows = 2;
+          area.spellcheck = false;
+          area.dataset.row = String(rr);
+          area.dataset.col = String(cc2);
+          area.value = cells[rr][cc2];
+          area.addEventListener('input', function (event) {
+            var target = event.target;
+            var ar = Number(target.dataset.row);
+            var ac = Number(target.dataset.col);
+            if (cells[ar]) cells[ar][ac] = target.value;
+          });
+          td.appendChild(area);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      gridHost.appendChild(table);
+    }
+
+    body.addEventListener('click', function (event) {
+      var btn = U.closest(event.target, '[data-table-action]');
+      if (!btn) return;
+      var action = btn.dataset.tableAction;
+      var index = Number(btn.dataset.index);
+      if (action === 'add-row') {
+        cells.push(new Array(cols).fill(''));
+        rows++;
+      } else if (action === 'add-col') {
+        cells.forEach(function (line) { line.push(''); });
+        cols++;
+      } else if (action === 'remove-row' && rows > 1) {
+        cells.splice(index, 1);
+        rows--;
+      } else if (action === 'remove-col' && cols > 1) {
+        cells.forEach(function (line) { line.splice(index, 1); });
+        cols--;
+      }
+      renderGrid();
+    });
+
+    renderGrid();
+
+    ui.modal({
+      title: 'Редактор таблицы',
+      width: 'wide',
+      body: body,
+      actions: [
+        { label: 'Отмена' },
+        {
+          label: 'Применить',
+          kind: 'primary',
+          onClick: function (close) {
+            store.updateElement(el.id, { rows: rows, cols: cols, cells: cells });
+            ui.toast('Таблица обновлена', 'ok');
+            close();
+          }
+        }
+      ]
+    });
   }
 
   function render() {

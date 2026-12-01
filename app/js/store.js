@@ -297,7 +297,8 @@
       image: { x: 3, y: 3, w: 16, h: 16 },
       rect: { x: 3, y: 3, w: Math.max(8, t.widthMm - 6), h: Math.max(8, t.heightMm - 6) },
       ellipse: { x: 3, y: 3, w: 16, h: 16 },
-      line: { x: 3, y: Math.max(1, t.heightMm / 2), w: Math.max(8, t.widthMm - 6), h: 0.4 }
+      line: { x: 3, y: Math.max(1, t.heightMm / 2), w: Math.max(8, t.widthMm - 6), h: 0.4 },
+      table: { x: 3, y: 3, w: Math.max(12, t.widthMm - 6), h: Math.min(24, Math.max(10, t.heightMm - 6)) }
     }[type] || {};
     Object.assign(el, defaults);
     el.x = U.round(U.clamp(el.x, -50, t.widthMm - 1), 2);

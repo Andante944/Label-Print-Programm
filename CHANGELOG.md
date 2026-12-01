@@ -1,0 +1,56 @@
+# Changelog
+
+All notable changes to StickerPrint are documented here.
+
+## 0.2.5 — 2026-12-01
+
+- **Russian / English interface** with a `RU | EN` switch in the top bar; Russian stays the
+  default, the choice is remembered. All screens, dialogs, hints, validation messages and
+  print checks are translated; user data (template names, fields, CSV rows, label text) is
+  never translated.
+- **English documentation**: rewritten `README.md`, added `README.ru.md`, MIT license,
+  screenshots and GitHub Actions build workflow.
+- **Desktop shortcut**: the Windows installer now always creates a **StickerPrint** shortcut
+  on the desktop and in the Start menu, and registers `.sticker` files.
+- New `scripts/create-shortcut.ps1` and `npm run shortcut` to create a desktop shortcut for an
+  unpacked, installed or portable build.
+- `STICKER_USER_DATA` environment variable to run the app against an isolated data folder.
+- Inspector labels wrap instead of being clipped in long languages.
+
+## 0.2.4 — 2026-12-01
+
+- New **table** element: rows and columns, header row, borders, font, padding, alignment,
+  cell background and field placeholders inside cells.
+- Full-screen table editor with add/remove row and column.
+- Tables are printed, exported to PDF and saved in `.sticker` files.
+
+## 0.2.3 — 2026-12-01
+
+- Thermal roll layout with **1 / 2 / 3 labels across**, roll width and column gap; columns are
+  limited by the roll width and the printer driver.
+- Automatic feed gap (2 mm) for the 50 × 30 preset; page height = label height + gap.
+- A4 sheet rows (2 or 3 rows) and per-page label limits.
+
+## 0.2.2 — 2026-12-01
+
+- **View rotation** `Ctrl+X` rotates the design view without changing the printed size.
+- Job-level copy count up to 2000.
+- **Barcode series**: from/to/step, copies per value, zero padding, `{{serial}}`.
+- Thermal print method selector (direct thermal / thermal transfer) and label gap.
+- Rich-text zoom and `.btw` text extraction with copy and TXT export.
+
+## 0.2.1 — 2026-12-01
+
+- Page setup dialog: margins, gaps, columns, rows and cell skip with live preview.
+- Rich text inside one text block: bold, italic, underline, colour.
+- Drag & drop of `.btw`, `.sticker` and `.json` files.
+
+## 0.2.0 — 2026-12-01
+
+- Workspace rulers, fixed element positioning and millimetre-accurate layout.
+- `.sticker` and `.btw` file opening; BarTender preview as an underlay.
+- In-app updates with SHA-256 verification.
+
+## 0.1.0
+
+- First working version: label designer, thermal and A4 printing, PDF export, templates.

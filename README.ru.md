@@ -1,4 +1,4 @@
-[English version](README.md) · [Скачать](https://github.com/Andante944/Label-Print-Programm/releases/latest)
+[English version](README.md) · [Скачать](https://github.com/Andante944/Label-Print-Programm/releases/latest) · [История версий](CHANGELOG.md)
 
 # StickerPrint
 

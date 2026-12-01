@@ -1,6 +1,6 @@
 # StickerPrint — Label Print Programme
 
-[Русская версия](README.ru.md) · [Download](https://github.com/Andante944/Label-Print-Programm/releases/latest)
+[Русская версия](README.ru.md) · [Download](https://github.com/Andante944/Label-Print-Programm/releases/latest) · [Changelog](CHANGELOG.md)
 
 A local desktop application for designing and printing labels and stickers — a simplified,
 practical alternative to BarTender. Built with Electron and plain JavaScript; no server,

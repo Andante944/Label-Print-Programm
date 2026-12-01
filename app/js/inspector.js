@@ -182,7 +182,7 @@
       var glyph = { text: 'T', barcode: '▮', qr: '▦', image: '◧', rect: '▭', ellipse: '◯', line: '─', table: '▥' }[el.type] || '•';
       return '<div class="layer-item' + (el.id === selectedId ? ' is-active' : '') + (el.hidden ? ' is-hidden-el' : '') + '" data-action="select-layer" data-id="' + esc(el.id) + '">' +
         '<span class="layer-type">' + glyph + '</span>' +
-        '<span class="layer-name">' + esc(M.elementLabel(el)) + '</span>' +
+        '<span class="layer-name" data-i18n-skip>' + esc(M.elementLabel(el)) + '</span>' +
         '<button type="button" class="layer-eye" data-action="toggle-hidden" data-id="' + esc(el.id) + '" title="' + (el.hidden ? 'Показать' : 'Скрыть') + '">' +
         (el.hidden
           ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 6 9 6a15.8 15.8 0 0 1-3.2 3.8"/><path d="M6.3 6.5A16.7 16.7 0 0 0 3 12s4 6 9 6c1.3 0 2.5-.4 3.6-1"/></svg>'
@@ -393,8 +393,8 @@
       numBox('Межстроч.', 'element', 'lineHeight', el.lineHeight, 0.05, '') +
       '</div>' +
       colorRow('Цвет текста', 'element', 'color', el.color) +
-      '<label class="check" style="margin:7px 0"><input type="checkbox" data-scope="element" data-prop="headerRow"' + (el.headerRow ? ' checked' : '') + '><span>Заголовок в первой строке</span></label>' +
-      '<label class="check" style="margin:0 0 7px"><input type="checkbox" data-scope="element" data-prop="headerBold"' + (el.headerBold ? ' checked' : '') + '><span>Жирный заголовок</span></label>' +
+      '<label class="check check-block" style="margin:7px 0"><input type="checkbox" data-scope="element" data-prop="headerRow"' + (el.headerRow ? ' checked' : '') + '><span>Заголовок в первой строке</span></label>' +
+      '<label class="check check-block" style="margin:0 0 7px"><input type="checkbox" data-scope="element" data-prop="headerBold"' + (el.headerBold ? ' checked' : '') + '><span>Жирный заголовок</span></label>' +
       colorRow('Фон заголовка', 'element', 'headerBg', el.headerBg) +
       colorRow('Фон ячеек', 'element', 'cellBg', el.cellBg) +
       '<label class="check" style="margin:7px 0"><input type="checkbox" data-scope="element" data-prop="showBorders"' + (el.showBorders ? ' checked' : '') + '><span>Границы</span></label>' +
@@ -452,7 +452,7 @@
   function lineProps(el) {
     return section('Линия',
       colorRow('Цвет', 'element', 'color', el.color) +
-      '<div class="hint" style="margin-top:0">Толщина линии — это высота элемента (сейчас ' + U.round(el.h, 2) + ' мм). Меняйте её полем «Высота» или ручкой на холсте.</div>'
+      '<div class="hint" style="margin-top:0">' + esc(SP.i18n.t('insp.lineHint', { h: U.round(el.h, 2) })) + '</div>'
     );
   }
 

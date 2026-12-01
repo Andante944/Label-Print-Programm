@@ -3,5 +3,9 @@ dist/
 smoke/
 npm-install.log
 *.log
+.env
+.env.*
+samples/
+strings.json
 .DS_Store
 Thumbs.db

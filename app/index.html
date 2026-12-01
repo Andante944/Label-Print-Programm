@@ -20,11 +20,15 @@
         </div>
         <div class="brand-name">Sticker<span>Print</span></div>
         <span class="brand-version" id="version-badge"></span>
+        <div class="lang-switch" id="lang-switch" role="group" aria-label="Язык" data-i18n-aria-label="lang.label">
+          <button type="button" class="lang-btn is-active" data-lang="ru" aria-pressed="true">RU</button>
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+        </div>
       </div>
 
-      <nav class="segmented" id="main-tabs" aria-label="Разделы">
-        <button type="button" class="seg-btn is-active" data-tab="design">Дизайн</button>
-        <button type="button" class="seg-btn" data-tab="print">Данные и печать</button>
+      <nav class="segmented" id="main-tabs" aria-label="Разделы" data-i18n-aria-label="nav.sections">
+        <button type="button" class="seg-btn is-active" data-tab="design" data-i18n="tab.design">Дизайн</button>
+        <button type="button" class="seg-btn" data-tab="print" data-i18n="tab.print">Данные и печать</button>
       </nav>
 
       <div class="topbar-spacer"></div>
@@ -34,15 +38,15 @@
       </div>
 
       <div class="topbar-actions">
-        <button type="button" class="icon-btn" id="btn-undo" title="Отменить (Ctrl+Z)" disabled>
+        <button type="button" class="icon-btn" id="btn-undo" title="Отменить (Ctrl+Z)" data-i18n-title="undo.title" disabled>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 4 12l5 5"></path><path d="M4 12h9a6 6 0 0 1 0 12h-1"></path></svg>
         </button>
-        <button type="button" class="icon-btn" id="btn-redo" title="Повторить (Ctrl+Y)" disabled>
+        <button type="button" class="icon-btn" id="btn-redo" title="Повторить (Ctrl+Y)" data-i18n-title="redo.title" disabled>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 7 5 5-5 5"></path><path d="M20 12h-9a6 6 0 0 0 0 12h1"></path></svg>
         </button>
         <button type="button" class="btn btn-primary" id="btn-print-top">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"></path><rect x="4" y="9" width="16" height="8" rx="2"></rect><path d="M6 14h12v7H6z"></path></svg>
-          Печать
+          <span data-i18n="print.button">Печать</span>
         </button>
       </div>
     </header>
@@ -50,14 +54,14 @@
     <div class="body">
       <aside class="rail">
         <div class="rail-top">
-          <div class="rail-title">Шаблоны <span class="count" id="template-count"></span></div>
-          <button type="button" class="icon-btn small" id="btn-new-template" title="Новый шаблон">+</button>
+          <div class="rail-title"><span data-i18n="templates.title">Шаблоны</span> <span class="count" id="template-count"></span></div>
+          <button type="button" class="icon-btn small" id="btn-new-template" title="Новый шаблон" data-i18n-title="templates.new">+</button>
         </div>
         <div class="template-list" id="template-list"></div>
         <div class="rail-bottom">
-          <button type="button" class="ghost-btn" id="btn-import-template">Открыть…</button>
-          <button type="button" class="ghost-btn" id="btn-save-template">Сохранить как…</button>
-          <button type="button" class="ghost-btn" id="btn-open-data">Папка данных</button>
+          <button type="button" class="ghost-btn" id="btn-import-template" data-i18n="templates.open">Открыть…</button>
+          <button type="button" class="ghost-btn" id="btn-save-template" data-i18n="templates.saveAs">Сохранить как…</button>
+          <button type="button" class="ghost-btn" id="btn-open-data" data-i18n="templates.dataFolder">Папка данных</button>
         </div>
       </aside>
 
@@ -65,44 +69,44 @@
         <section class="screen design-screen" id="design-screen">
           <div class="toolbar">
             <div class="tool-group" id="element-palette">
-              <button type="button" class="tool" data-add="text" title="Текст">
-                <span class="tool-glyph">T</span><span>Текст</span>
+              <button type="button" class="tool" data-add="text" title="Текст" data-i18n-title="tool.text">
+                <span class="tool-glyph">T</span><span data-i18n="tool.text">Текст</span>
               </button>
-              <button type="button" class="tool" data-add="barcode" title="Штрихкод">
-                <span class="tool-glyph barcode-glyph"></span><span>Штрихкод</span>
+              <button type="button" class="tool" data-add="barcode" title="Штрихкод" data-i18n-title="tool.barcode">
+                <span class="tool-glyph barcode-glyph"></span><span data-i18n="tool.barcode">Штрихкод</span>
               </button>
               <button type="button" class="tool" data-add="qr" title="QR-код">
                 <span class="tool-glyph qr-glyph"></span><span>QR</span>
               </button>
-              <button type="button" class="tool" data-add="image" title="Логотип или картинка">
+              <button type="button" class="tool" data-add="image" title="Логотип или картинка" data-i18n-title="tool.imageTitle">
                 <span class="tool-glyph">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="5" width="16" height="14" rx="2"></rect><circle cx="9" cy="10" r="1.5"></circle><path d="m5 17 5-5 4 4 2-2 3 3"></path></svg>
-                </span><span>Картинка</span>
+                </span><span data-i18n="tool.image">Картинка</span>
               </button>
-              <button type="button" class="tool" data-add="rect" title="Рамка">
-                <span class="tool-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="6" width="16" height="12" rx="1"></rect></svg></span><span>Рамка</span>
+              <button type="button" class="tool" data-add="rect" title="Рамка" data-i18n-title="tool.rect">
+                <span class="tool-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="6" width="16" height="12" rx="1"></rect></svg></span><span data-i18n="tool.rect">Рамка</span>
               </button>
-              <button type="button" class="tool" data-add="ellipse" title="Овал">
-                <span class="tool-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="12" rx="8" ry="6"></ellipse></svg></span><span>Овал</span>
+              <button type="button" class="tool" data-add="ellipse" title="Овал" data-i18n-title="tool.ellipse">
+                <span class="tool-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="12" rx="8" ry="6"></ellipse></svg></span><span data-i18n="tool.ellipse">Овал</span>
               </button>
-              <button type="button" class="tool" data-add="line" title="Линия">
-                <span class="tool-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 17 20 7"></path></svg></span><span>Линия</span>
+              <button type="button" class="tool" data-add="line" title="Линия" data-i18n-title="tool.line">
+                <span class="tool-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 17 20 7"></path></svg></span><span data-i18n="tool.line">Линия</span>
               </button>
-              <button type="button" class="tool" data-add="table" title="Таблица">
-                <span class="tool-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="1"></rect><path d="M4 10h16M4 15h16M10 4v16M15 4v16"></path></svg></span><span>Таблица</span>
+              <button type="button" class="tool" data-add="table" title="Таблица" data-i18n-title="tool.table">
+                <span class="tool-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="1"></rect><path d="M4 10h16M4 15h16M10 4v16M15 4v16"></path></svg></span><span data-i18n="tool.table">Таблица</span>
               </button>
-              <button type="button" class="tool tool-accent" id="btn-page-setup" title="Размер этикетки, бумага, поля, колонки и строки">
-                <span class="tool-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="18" rx="1.5"></rect><path d="M8 7h8M8 11h8M8 15h5"></path></svg></span><span>Страница</span>
+              <button type="button" class="tool tool-accent" id="btn-page-setup" title="Размер этикетки, бумага, поля, колонки и строки" data-i18n-title="tool.pageTitle">
+                <span class="tool-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="18" rx="1.5"></rect><path d="M8 7h8M8 11h8M8 15h5"></path></svg></span><span data-i18n="tool.page">Страница</span>
               </button>
-              <button type="button" class="tool" id="btn-rotate-view" title="Повернуть вид на 90° (Ctrl+X). Печать не меняется">
+              <button type="button" class="tool" id="btn-rotate-view" title="Повернуть вид на 90° (Ctrl+X). Печать не меняется" data-i18n-title="tool.rotateTitle">
                 <span class="tool-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a8 8 0 0 1 14.5-3.5L21 8"></path><path d="M21 3v5h-5"></path><rect x="9" y="13" width="7" height="8" rx="1"></rect></svg></span><span id="rotate-view-label">Вид 0°</span>
               </button>
             </div>
             <div class="toolbar-spacer"></div>
-            <label class="check"><input type="checkbox" id="chk-grid" checked><span>Сетка</span></label>
-            <label class="check"><input type="checkbox" id="chk-snap" checked><span>Привязка</span></label>
-            <select class="select compact" id="zoom-select" title="Масштаб">
-              <option value="fit">Вписать</option>
+            <label class="check"><input type="checkbox" id="chk-grid" checked><span data-i18n="design.grid">Сетка</span></label>
+            <label class="check"><input type="checkbox" id="chk-snap" checked><span data-i18n="design.snap">Привязка</span></label>
+            <select class="select compact" id="zoom-select" title="Масштаб" data-i18n-title="design.zoom">
+              <option value="fit" data-i18n="design.zoomFit">Вписать</option>
               <option value="0.5">50%</option>
               <option value="0.75">75%</option>
               <option value="1">100%</option>
@@ -114,7 +118,7 @@
 
           <div class="design-body">
             <div class="canvas-area" id="canvas-area">
-              <div class="ruler-corner" title="Миллиметры">мм</div>
+              <div class="ruler-corner" title="Миллиметры" data-i18n-title="design.mmTitle"><span data-i18n="unit.mm">мм</span></div>
               <canvas class="ruler ruler-top" id="ruler-top"></canvas>
               <canvas class="ruler ruler-left" id="ruler-left"></canvas>
               <div class="canvas-viewport" id="canvas-viewport">
@@ -139,25 +143,25 @@
             <section class="card data-card">
               <header class="card-head">
                 <div>
-                  <h2>Данные</h2>
-                  <p class="muted">Заполните поля для каждой этикетки. Копии умножаются при печати.</p>
+                  <h2 data-i18n="data.title">Данные</h2>
+                  <p class="muted" data-i18n="data.subtitle">Заполните поля для каждой этикетки. Копии умножаются при печати.</p>
                 </div>
                 <div class="card-actions">
                   <button type="button" class="btn btn-soft" id="btn-import-csv">CSV</button>
-                  <button type="button" class="btn btn-soft" id="btn-export-csv">Экспорт</button>
-                  <button type="button" class="btn btn-soft" id="btn-clear-rows">Очистить</button>
+                  <button type="button" class="btn btn-soft" id="btn-export-csv" data-i18n="data.export">Экспорт</button>
+                  <button type="button" class="btn btn-soft" id="btn-clear-rows" data-i18n="data.clear">Очистить</button>
                 </div>
               </header>
               <div class="data-table-wrap">
                 <div id="data-table"></div>
               </div>
               <footer class="data-foot">
-                <button type="button" class="btn btn-soft" id="btn-add-row">+ Строка</button>
-                <button type="button" class="btn btn-soft" id="btn-sample-row" title="Заполнить строку примером данных">Пример</button>
+                <button type="button" class="btn btn-soft" id="btn-add-row" data-i18n="data.addRow">+ Строка</button>
+                <button type="button" class="btn btn-soft" id="btn-sample-row" title="Заполнить строку примером данных" data-i18n-title="data.sampleTitle" data-i18n="data.sample">Пример</button>
                 <div class="data-foot-spacer"></div>
                 <label class="inline-field">
-                  <span>Счётчик с</span>
-                  <input type="number" class="input compact" id="counter-start" min="0" step="1" placeholder="авто">
+                  <span data-i18n="data.counterFrom">Счётчик с</span>
+                  <input type="number" class="input compact" id="counter-start" min="0" step="1" placeholder="авто" data-i18n-placeholder="data.counterPlaceholder">
                 </label>
                 <div class="data-summary" id="data-summary"></div>
               </footer>
@@ -166,10 +170,10 @@
             <section class="card preview-card">
               <header class="card-head">
                 <div>
-                  <h2>Предпросмотр</h2>
+                  <h2 data-i18n="preview.title">Предпросмотр</h2>
                   <p class="muted" id="preview-summary">—</p>
                 </div>
-                <button type="button" class="btn btn-soft" id="btn-refresh-preview">Обновить</button>
+                <button type="button" class="btn btn-soft" id="btn-refresh-preview" data-i18n="preview.refresh">Обновить</button>
               </header>
               <div class="preview" id="preview"></div>
             </section>
@@ -188,8 +192,8 @@
       <div class="drop-icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
       </div>
-      <div class="drop-title">Отпустите файл</div>
-      <div class="drop-sub">Поддерживаются .btw (BarTender), .sticker и .json</div>
+      <div class="drop-title" data-i18n="drop.title">Отпустите файл</div>
+      <div class="drop-sub" data-i18n="drop.subtitle">Поддерживаются .btw (BarTender), .sticker и .json</div>
     </div>
   </div>
 
@@ -197,6 +201,7 @@
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/qrcode-utf8.js"></script>
   <script src="js/util.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/model.js"></script>
   <script src="js/render.js"></script>
   <script src="js/layout.js"></script>

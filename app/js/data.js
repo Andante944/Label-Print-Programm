@@ -82,16 +82,16 @@
 
     var head = '<table class="data-table"><thead><tr><th class="row-num">#</th>';
     fields.forEach(function (f) {
-      head += '<th>' + esc(f.label) + '<span class="th-format">' + formatName(f.format) + ' · {{' + esc(f.key) + '}}</span></th>';
+      head += '<th><span data-i18n-skip>' + esc(f.label) + '</span><span class="th-format">' + formatName(f.format) + ' · {{' + esc(f.key) + '}}</span></th>';
     });
-    head += '<th class="cell-copies">Копии</th><th class="cell-actions"></th></tr></thead><tbody>';
+    head += '<th class="cell-copies">' + SP.i18n.t('data.copies') + '</th><th class="cell-actions"></th></tr></thead><tbody>';
 
     var body = rows.map(function (row, index) {
       var tr = '<tr data-row="' + esc(row.id) + '"><td class="row-num">' + (index + 1) + '</td>';
       fields.forEach(function (f) {
         var value = row.values && row.values[f.key] != null ? row.values[f.key] : '';
         var placeholder = f.defaultValue || M.DESIGNER_SAMPLES[f.key] || '';
-        tr += '<td><input class="cell-input" data-row-id="' + esc(row.id) + '" data-field="' + esc(f.key) + '" value="' + esc(value) + '" placeholder="' + esc(placeholder) + '" spellcheck="false"></td>';
+        tr += '<td><input class="cell-input" data-i18n-skip data-row-id="' + esc(row.id) + '" data-field="' + esc(f.key) + '" value="' + esc(value) + '" placeholder="' + esc(placeholder) + '" spellcheck="false"></td>';
       });
       tr += '<td class="cell-copies"><input class="input" type="number" min="0" max="2000" step="1" data-row-id="' + esc(row.id) + '" data-copies="1" value="' + esc(row.copies == null ? 1 : row.copies) + '"></td>';
       tr += '<td class="cell-actions">' +
@@ -109,7 +109,7 @@
   }
 
   function formatName(format) {
-    return { text: 'текст', number: 'число', price: 'цена', date: 'дата' }[format] || 'текст';
+    return SP.i18n.t('format.' + ({ text: 'text', number: 'number', price: 'price', date: 'date' }[format] || 'text'));
   }
 
   function updateSummary() {
@@ -232,7 +232,7 @@
       '<button type="button" class="btn btn-soft" id="csv-pick-file">Выбрать файл…</button>' +
       '<span class="hint" style="margin:0">или вставьте CSV в поле ниже. Разделитель — <b>;</b>, <b>,</b> или табуляция. Текущие строки будут заменены.</span>' +
       '</div>' +
-      '<textarea class="textarea csv-area" id="csv-text" placeholder="Название;Артикул;Цена\nКофе зерновой;7640164123456;249\nЧай чёрный;4601234567890;199"></textarea>' +
+      '<textarea class="textarea csv-area" id="csv-text" data-i18n-skip placeholder="Название;Артикул;Цена\nКофе зерновой;7640164123456;249\nЧай чёрный;4601234567890;199"></textarea>' +
       '<div id="csv-preview"></div>';
 
     var textArea = body.querySelector('#csv-text');
@@ -272,7 +272,8 @@
       var html = '<div class="csv-map">';
       parsed.headers.forEach(function (h, index) {
         var target = mapping[index];
-        html += '<span class="map-tag ' + (target ? 'ok' : 'no') + '">' + esc(h || '(без имени)') + (target ? ' → ' + esc(target === '__copies' ? 'Копии' : target) : ' — пропуск') + '</span>';
+        var targetLabel = target === '__copies' ? SP.i18n.t('data.copies') : target;
+        html += '<span class="map-tag ' + (target ? 'ok' : 'no') + '">' + esc(h || SP.i18n.t('data.untitled')) + (target ? ' → ' + esc(targetLabel) : ' — ' + SP.i18n.t('data.skipped')) + '</span>';
       });
       html += '</div>';
 

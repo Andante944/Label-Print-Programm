@@ -35,6 +35,13 @@ if (IS_SMOKE) {
   app.setPath('userData', smokeData);
 }
 
+/* Development/testing: run against an isolated data folder. */
+if (process.env.STICKER_USER_DATA) {
+  const customData = path.resolve(process.env.STICKER_USER_DATA);
+  fs.mkdirSync(customData, { recursive: true });
+  app.setPath('userData', customData);
+}
+
 /* ------------------------------------------------------------------ */
 /* JSON storage                                                        */
 /* ------------------------------------------------------------------ */

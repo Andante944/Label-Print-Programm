@@ -189,16 +189,16 @@
     gridEl.classList.toggle('is-visible', !!gridOn);
 
     var rotateLabel = document.getElementById('rotate-view-label');
-    if (rotateLabel) rotateLabel.textContent = 'Вид ' + rot + '°';
+    if (rotateLabel) rotateLabel.textContent = SP.i18n.t('tool.rotateLabel', { angle: rot });
     var rotateBtn = document.getElementById('btn-rotate-view');
     if (rotateBtn) rotateBtn.classList.toggle('is-active', rot !== 0);
 
     infoEl.innerHTML =
-      '<strong>' + U.escapeHtml(t.name) + '</strong>' +
-      '<span class="sep">·</span>' + t.widthMm + ' × ' + t.heightMm + ' мм' +
-      (rot ? '<span class="sep">·</span>вид ' + rot + '°' : '') +
-      '<span class="sep">·</span>' + (t.printMode === 'sheet' ? 'печать на A4-листе' : 'термопечать (рулон)') +
-      '<span class="sep">·</span>' + t.elements.length + ' эл.' +
+      '<strong data-i18n-skip>' + U.escapeHtml(t.name) + '</strong>' +
+      '<span class="sep">·</span>' + SP.i18n.t('designer.infoSize', { w: t.widthMm, h: t.heightMm }) +
+      (rot ? '<span class="sep">·</span>' + SP.i18n.t('designer.viewShort', { angle: rot }) : '') +
+      '<span class="sep">·</span>' + SP.i18n.t(t.printMode === 'sheet' ? 'designer.modeSheet' : 'designer.modeThermal') +
+      '<span class="sep">·</span>' + SP.i18n.t('designer.elements', { n: t.elements.length }) +
       '<span class="sep">·</span>' + Math.round(scale * 100) + '%';
 
     updateOverlay();
@@ -250,7 +250,7 @@
 
     var size = document.createElement('div');
     size.className = 'sel-size';
-    size.textContent = U.round(el.w, 1) + ' × ' + U.round(el.h, 1) + ' мм';
+    size.textContent = SP.i18n.t('designer.size', { w: U.round(el.w, 1), h: U.round(el.h, 1) });
     box.appendChild(size);
 
     overlay.appendChild(box);

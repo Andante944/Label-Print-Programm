@@ -646,7 +646,11 @@
         try {
           SP.render.barcodeSvg(value, el.symbology);
         } catch (err) {
-          problems.push('Штрихкод ' + el.symbology + ' («' + (value || 'пусто') + '»): ' + err.message + '.');
+          problems.push(SP.i18n.t('store.barcodeProblem', {
+            format: el.symbology,
+            value: value || SP.i18n.t('store.emptyValue'),
+            error: SP.i18n.translateText(err.message)
+          }));
         }
       });
     });

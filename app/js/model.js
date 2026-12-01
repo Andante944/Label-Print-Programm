@@ -164,13 +164,18 @@
   }
 
   function tableElement(patch) {
+    var tr = function (key, fallback) {
+      return global.SP && global.SP.i18n && typeof global.SP.i18n.t === 'function'
+        ? global.SP.i18n.t(key)
+        : fallback;
+    };
     return baseElement('table', Object.assign({
       rows: 3,
       cols: 2,
       cells: [
-        ['Параметр', 'Значение'],
-        ['Товар', '{{name}}'],
-        ['Цена', '{{price}}']
+        [tr('table.defaultParam', 'Параметр'), tr('table.defaultValue', 'Значение')],
+        [tr('table.defaultItem', 'Товар'), '{{name}}'],
+        [tr('table.defaultPrice', 'Цена'), '{{price}}']
       ],
       fontFamily: 'Arial',
       fontSizePt: 7.5,

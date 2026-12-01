@@ -1,381 +1,281 @@
-# StickerPrint
+# StickerPrint — Label Print Programme
+
+[Русская версия](README.ru.md) · [Download](https://github.com/Andante944/Label-Print-Programm/releases/latest)
 
-Простая настольная программа для дизайна и печати стикеров — упрощённый BarTender.
-Отдельное приложение, не связано с CRM `etichete-crm`.
+A local desktop application for designing and printing labels and stickers — a simplified,
+practical alternative to BarTender. Built with Electron and plain JavaScript; no server,
+account or internet connection is required.
 
-Работает полностью локально: без интернета, аккаунтов и серверов.
+![StickerPrint](docs/screenshot-en.png)
 
-## Что умеет
+## Features
 
-- **Дизайнер этикеток** — холст в миллиметрах, линейки по краям рабочей области (как в Photoshop/CorelDRAW), сетка, привязка, перетаскивание, изменение размера, поворот, слои, прозрачность.
-- **Поворот вида** — `Ctrl+X` или кнопка «Вид»: макет разворачивается на 90° для удобного редактирования, а печать остаётся в реальных размерах (например, вид 72 × 50, печать 50 × 72).
-- **Элементы:** текст, штрихкод (Code 128, EAN-13, Code 39, UPC-A), QR-код, картинка/логотип, рамка, овал, линия.
-- **Форматированный текст** — внутри одного текста можно выделить отдельные слова и сделать их жирными, курсивом, подчёркнутыми или цветными.
-- **Таблицы** — строки/колонки, заголовок, границы, шрифт, поля `{{name}}`/`{{price}}` в ячейках.
-- **Открытие перетаскиванием** — бросьте в окно `.btw`, `.sticker` или `.json`.
-- **Поля данных** — свои поля с форматами: текст, число, цена (2 знака, суффикс `MDL` и т.п.), дата. Подстановка в любой текст: `{{name}}`, `{{price}}`, `{{date}}`, `{{counter}}`.
-- **Счётчик** — начало, шаг, дополнение нулями, префикс/суффикс (например, `№ 0001`).
-- **Таблица данных** — одна строка = одна этикетка, отдельно число копий. Импорт/экспорт CSV (разделитель `;`, `,` или табуляция).
-- **Печать на термопринтер** — по одной этикетке на страницу, точный размер, зазор между этикетками и метод печати (термо/термотрансфер).
-- **Печать на A4-листах** — сетка наклеек с полями, зазорами, ручным числом колонок и **строк** и пропуском ячеек на первом листе.
-- **Копии задания** — общее число копий всего макета прямо в меню печати.
-- **Серия штрихкода** — номера по порядку/в обратную сторону (например, 20…10) с копиями на каждое значение.
-- **Тихая печать** сразу на выбранный принтер, без диалога Windows. Плюс сохранение в PDF.
-- **Шаблоны** — библиотека, дублирование, переименование, экспорт/импорт `.sticker`.
-- **Открытие `.btw`** — извлечение превью из BarTender и создание шаблона с подложкой.
-- **Обновления внутри программы** — проверка источника, скачивание с SHA-256, тихая установка и перезапуск.
-- **Смещение печати** по X/Y для калибровки конкретного принтера.
+- **Label designer** in millimetres with workspace rulers (like Photoshop/CorelDRAW),
+  grid snapping, drag & drop, resize, rotation, layers and opacity.
+- **Elements:** text, barcode (Code 128, EAN-13, Code 39, UPC-A), QR code,
+  image/logo, rectangle, ellipse, line and **table**.
+- **Rich text:** bold, italic, underline and colour for individual words inside one text block.
+- **Data fields** with formatting: text, number, price, date. Insert `{{name}}`, `{{price}}`,
+  `{{date}}`, `{{counter}}`, `{{serial}}` into text, barcodes and table cells.
+- **Serial barcodes:** step through a number range (e.g. 20 → 11 descending), with copies
+  per value; the job can be repeated as a whole.
+- **Print copies:** job-level copy count (up to 2000) plus per-row copies.
+- **Thermal roll layout:** 1/2/3 labels across the roll, configurable roll width,
+  column gap and feed gap. The step is label width + gap; the app limits columns by roll width.
+- **Thermal printing:** exact page size, auto gap for 50 × 30 presets, direct thermal or
+  thermal transfer selection (the method itself is set in the printer driver).
+- **A4 sheets:** columns, **rows**, margins, gaps, cell skip for a partially used sheet and a
+  live preview.
+- **Canvas view rotation:** `Ctrl+X` or the “View” button rotates the design view 90° without
+  changing the printed orientation or size.
+- **Silent printing** to the selected Windows printer, plus PDF export.
+- **Tables:** header row, borders, fonts, padding, alignment and field placeholders.
+- **Templates:** create, duplicate, rename, import/export `.sticker`, open with `Ctrl+O`.
+- **Open, view and extract text from BarTender `.btw`** files: embedded preview as an underlay,
+  text strings with copy and “Save as TXT”.
+- **File drag & drop:** drop `.btw`, `.sticker` or `.json` onto the window.
+- **Automatic updates:** check an update source, verify SHA-256 and install with one click.
+- **Russian / English UI** with a language switch (default Russian).
+- **Local data only** — no cloud, no telemetry.
 
-## Запуск
+## Download and install
 
-Нужен [Node.js](https://nodejs.org/) 20+ (только для запуска из исходников).
+Download the latest installer from
+[GitHub Releases](https://github.com/Andante944/label-print-programm/releases/latest).
 
-```bat
-cd C:\Users\wrk-evg\sticker-print
-npm install
-npm start
-```
+- **`StickerPrint-Setup-0.2.5.exe`** — Windows installer.
+- **`StickerPrint-Portable-0.2.5.exe`** — portable build, no installation.
 
-Или просто двойной клик по **`start.bat`** — он сам поставит зависимости при первом запуске.
+The installer:
 
-## Сборка установщика
+- installs for the current user (no administrator rights needed);
+- creates a **StickerPrint** shortcut on the **desktop** and in the Start menu;
+- registers the `.sticker` file association;
+- can launch the app after installation.
 
-```bat
-npm run dist
-```
+> The installer is not code-signed, so Windows SmartScreen may show an
+> “Unknown publisher” warning. This is normal for a local build.
 
-В папке `dist\` появятся:
+## Quick start
 
-- `StickerPrint-Setup-0.2.4.exe` — установщик (ярлык в меню «Пуск»);
-- `StickerPrint-Portable-0.2.4.exe` — портативная версия без установки.
+1. Open StickerPrint from the desktop shortcut.
+2. Choose a template or create a new one.
+3. Edit the label in the designer.
+4. Go to **Data & print**, fill the rows and copy counts.
+5. Select the printer, the print mode and click **Print**.
+6. Use **Print check** under the printer list to verify the page size and print one test label.
 
-Установщик не подписан цифровым сертификатом, поэтому Windows SmartScreen может
-показать предупреждение «Неизвестный издатель» — это нормально для локальной сборки.
+Click the version badge in the title bar to check for updates.
 
-Проверка кода и быстрый смоук-тест:
+## Page setup
 
-```bat
-npm run check
-npm run smoke
-```
+The **Page** button opens a live page-setup dialog:
 
-Смоук-тест открывает приложение, проверяет дизайнер, все типы элементов и печатные страницы,
-складывает скриншоты и PDF в папку `smoke\`.
+- print mode: thermal roll or sheet;
+- paper size and orientation;
+- label size (width × height);
+- thermal roll: roll width, labels across, column gap, feed gap;
+- sheet: margins left/right/top/bottom, gaps, columns, rows, cell skip;
+- print offset X/Y for printer calibration.
 
-## Обновления внутри программы
+### Several labels across a thermal roll
 
-Нажмите на **номер версии** в шапке (сейчас `v0.2.4`) → откроется окно «Обновления».
+Example: label **50 × 30 mm**, column gap **3 mm**, roll width **104 mm**.
 
-1. Укажите **источник**: сетевую папку с `updates.json` или прямой URL к `updates.json`.
-   Примеры: `\\server\share\StickerPrint\updates.json`, `https://site/stickerprint/updates.json`.
-   Если файл лежит в `C:\ProgramData\StickerPrint\updates\updates.json`, в папке `updates`
-   рядом с программой или в `%APPDATA%\sticker-print\updates\updates.json`, источник
-   определится автоматически.
-2. Нажмите **«Проверить»**. Программа сравнит версии и покажет заметки.
-3. Нажмите **«Скачать и установить»** — установщик скачается с проверкой SHA-256,
-   приложение закроется, тихо обновится и запустится заново.
-4. «Проверять при запуске» — при старте появится уведомление, если вышла новая версия.
+- step = 50 + 3 = **53 mm**;
+- two labels = 50 + 3 + 50 = **103 mm** — fits into 104 mm;
+- three labels = **156 mm** — does not fit; the app limits the layout to two and shows a warning.
 
-Если сети нет, используйте **«Из файла…»** и выберите установщик `.exe` вручную.
+Page height = label height + feed gap. For 30 mm + 2 mm the page is 32 mm high.
+Selecting the **50 × 30** preset automatically fills a 2 mm gap.
 
-> Автообновление есть только в установленной версии. Портативная версия
-> (`StickerPrint-Portable.exe`) не может заменить сама себя — её обновляют вручную.
-> Первый переход на 0.2.0 тоже нужно сделать вручную: в 0.1.x встроенного апдейтера ещё нет.
+The final limit is always the printer driver: its media size must match the page size.
 
-### Как выложить обновление
+## Serial barcodes and copies
 
-```bat
-npm run dist
-npm run make-update
-```
+Open a barcode in the inspector → **Serial numbers**:
 
-Команда `make-update` создаст `dist\updates\`:
+- **From** / **To** / **Step** — e.g. 20 → 11, step −1;
+- **Copies per value** — how many identical labels per number;
+- **Zero padding** — leading zeros;
+- put `{{serial}}` in the barcode value, e.g. `460{{serial}}`.
 
-- `updates.json` — версия, имя файла, SHA-256, размер, заметки;
-- `StickerPrint-Setup-<версия>.exe` — копия установщика.
+Example: 20 → 11, step −1, 10 copies per value → 100 labels.
+“Job copies” repeats the whole series.
 
-Скопируйте **оба файла** в сетевую папку или на HTTP-сервер и один раз укажите этот адрес
-в окне «Обновления» на каждом компьютере (настройка запоминается).
-Заметки к версии можно положить в `dist\updates\notes.txt` перед `make-update`.
+## Tables
 
-Формат `updates.json`:
+Add a table from the designer toolbar. In the inspector click **Edit table…**:
 
-```json
-{
-  "version": "0.2.1",
-  "file": "StickerPrint-Setup-0.2.1.exe",
-  "sha256": "64-символьный hex",
-  "size": 102000000,
-  "notes": "Что изменилось",
-  "publishedAt": "2026-12-01T10:00:00.000Z"
-}
-```
+- edit cell contents, add/remove rows and columns;
+- field placeholders work in cells (`{{name}}`, `{{price}}`, …);
+- font, size, colour, alignment, padding, line height;
+- first row as a header (bold and coloured background);
+- borders (on/off, colour, width), cell background.
 
-Для интернета используйте **HTTPS**: манифест и установщик должны быть недоступны
-для подмены. SHA-256 проверяется обязательно — при несовпадении установка отменяется.
+Limits: 20 rows × 10 columns; columns currently have equal widths; per-cell formatting is not
+available yet.
 
-## Как напечатать первый стикер
+## BarTender `.btw`
 
-1. Слева выберите шаблон (например, «Термо 58 × 40 мм») или создайте новый.
-2. В дизайнере поправьте текст, размеры, элементы. Поля из фигурных скобок подставятся из таблицы.
-3. Перейдите на вкладку **Данные и печать**.
-4. Заполните строки, укажите **Копии**. Кнопка **«Пример»** заполнит первую строку тестовыми данными.
-5. Справа выберите режим (**Термо** или **Лист A4**), принтер и нажмите **Печать**.
+BarTender uses a closed, proprietary binary format. It cannot be converted into editable
+objects by another application, including StickerPrint. What StickerPrint can do:
 
-В блоке **«Параметры»** задаётся **«Копий задания»** — общее число повторов всего макета
-(как «Copies» в BarTender). Копии строк таблицы умножаются на это число.
+1. Extract the embedded label preview (PNG) from the `.btw` file.
+2. Extract text strings and let you copy them or save them as TXT.
+3. Create a new template at the required size with the preview as a 40 % underlay, then
+   recreate the elements on top.
+4. Save the result as a native `.sticker` file.
 
-### Серия штрихкода
+If no text is found, send one sample `.btw` file — the extractor can be extended for that
+specific BarTender version.
 
-У штрихкода в инспекторе есть раздел **«Серия номеров»**:
+## File formats
 
-- **От** / **До** / **Шаг** — например, 20 → 10 с шагом -1;
-- **Копий на значение** — сколько одинаковых этикеток на каждый номер;
-- **Дополнять нулями** — ведущие нули;
-- в значении штрихкода должен быть `{{serial}}`, например `460{{serial}}`.
-
-Пример: От 20, До 10, Шаг -1, Копий 10 → 110 этикеток: 20…10 по 10 копий.
-«Копий задания» повторяет всю серию заново. `{{serial}}` можно использовать и в тексте.
-
-Кнопка **«Проверка печати»** под списком принтеров показывает режим, размер страницы, принтер
-и смещение, открывает настройки драйвера, сохраняет PDF-проверку и умеет отправить
-одну тестовую этикетку с демо-данными.
-
-Перед первой печатью на новом принтере проверьте одну копию.
-
-## Настройка страницы (колонки, строки, поля)
-
-Кнопка **«Страница»** на панели дизайнера (или **«Настройка страницы…»** справа
-на вкладке печати) открывает окно с живым предпросмотром:
-
-- **Режим:** термо-рулон или лист A4/A5/Letter/свой.
-- **Бумага:** размер и ориентация (книжная/альбомная).
-- **Поля листа:** слева, справа, сверху, снизу — отдельно.
-- **Этикетка:** ширина и высота.
-- **Сетка:** колонки и **строки** (`0` — автоматически), зазоры X/Y.
-  Быстрые кнопки **«2 ряда»** и **«3 ряда»**.
-- **Термопечать:** метод **термопечать / термотрансфер**, **ширина рулона**, **колонок в ряд**,
-  **зазор по ширине** и **зазор по длине**. Метод и зазоры должны совпадать с драйвером принтера.
-- **Начало печати:** пропуск ячеек на начатом листе.
-- **Смещение печати:** X/Y для калибровки.
-
-Предпросмотр сразу показывает, сколько этикеток помещается, где проходят поля
-и какие ячейки будут пропущены. Если запросить больше колонок/строк, чем влезает,
-появится предупреждение.
-
-### 2 или 3 этикетки в ряд на термо-рулоне
-
-В режиме **Термо** задаются:
-
-- **Ширина рулона** (например, 104 мм — предел TSC MH641);
-- **Колонок в ряд** (1/2/3);
-- **Зазор по ширине** — между этикетками в ряду;
-- **Зазор по длине** — между рядами по направлению печати.
-
-Шаг в ряду = ширина этикетки + зазор по ширине. Пример: этикетка **50 × 30**,
-зазор **3 мм** → шаг **53 мм**; две этикетки занимают **103 мм** и помещаются в рулон **104 мм**,
-а три (156 мм) — уже нет. Приложение автоматически ограничит количество по ширине рулона
-и покажет предупреждение.
-
-**Высота страницы** = высота этикетки + зазор по длине. Для 30 мм + 2 мм → 32 мм.
-При выборе пресета **50 × 30** зазор 2 мм подставляется автоматически.
-Максимальную ширину и длину окончательно ограничивает драйвер принтера.
-
-## Настройка принтера
-
-Печать идёт через драйвер Windows, как в BarTender. Поэтому формат бумаги должен быть задан
-в свойствах принтера.
-
-**Термопринтер (Zebra, TSC, Xprinter, Godex и т.п.):**
-
-1. Установите родной драйвер производителя (не «Универсальный»).
-2. В свойствах принтера создайте формат бумаги, совпадающий с размером этикетки:
-   ширина × высота в мм, например `58 × 40`.
-3. Поля (margins) — `0`, масштаб — `100%`, без «вписать в страницу».
-4. В программе выберите режим **Термо** и этот принтер.
-5. Если картинка смещена — отрегулируйте **Смещение печати X/Y** (вкладка «Данные и печать»).
-   Положительное значение сдвигает вправо/вниз.
-
-**A4-лист с наклейками:**
-
-1. В свойствах принтера — формат `A4`, масштаб `100%`, поля `0`.
-2. В программе выберите режим **Лист A4**.
-3. Проверьте сетку: поля листа, зазоры, число колонок. Обычно 3 × 8 или 2 × 8.
-4. Для начатого листа укажите **Пропуск ячеек** — программа начнёт с нужной позиции.
-5. Если наклейки «съезжают», подправьте поля и зазоры под вашу плёнку.
-
-> Принтер в списке может называться по-разному в Windows. Выбирайте системное имя;
-> именно оно используется для тихой печати.
-
-## Данные и поля
-
-Поля задаются в инспекторе справа (когда ничего не выделено) → **Поля данных**.
-
-- `{{name}}` — значение поля `name`;
-- `{{price}}` — цена с форматом (например, `1 990,00 MDL`);
-- `{{date}}` — сегодняшняя дата;
-- `{{counter}}` — счётчик копий (`№`, дополнение нулями задаются в разделе «Счётчик»).
-
-Строки таблицы не обязаны заполнять все поля. Пустая цена напечатается пустой,
-пустая дата — сегодняшней.
-
-### Форматирование текста
-
-Добавьте текст, выберите элемент и в инспекторе справа в поле **«Содержимое»**
-выделите нужные слова мышью:
-
-- **B** — жирный, **I** — курсив, **U** — подчёркивание;
-- **A** — цвет выделенного текста;
-- **Tx** — убрать форматирование;
-- **⤢** — развернуть окно редактора на всю высоту инспектора.
-
-Форматируется только выделение, остальной текст не меняется. Вставлять поля
-(`{{name}}`, `{{price}}`) можно кнопками под редактором — они встанут в позицию курсора.
-Форматирование сохраняется в `.sticker` и печатается.
-
-### Таблицы
-
-Кнопка **«Таблица»** на панели добавляет таблицу на макет. В инспекторе:
-
-- **«Редактировать таблицу…»** — большое окно с ячейками, добавление/удаление строк и колонок;
-- шрифт, размер, цвет текста;
-- выравнивание по ширине и высоте, отступ, межстрочный интервал;
-- первая строка как **заголовок** (жирный, свой фон);
-- границы: включение, цвет, толщина;
-- фон ячеек.
-
-В ячейках работают подстановки: `{{name}}`, `{{price}}`, `{{serial}}` и другие поля.
-Таблица печатается как обычный элемент, размер и положение меняются на холсте.
-
-CSV: первая строка — заголовки. Колонки сопоставляются по **названию поля** или его **коду**
-(`Цена` или `price`). Колонка `Копии`/`copies` задаёт количество копий строки.
-
-## Горячие клавиши
-
-| Клавиши | Действие |
-|---|---|
-| `Ctrl+Z` / `Ctrl+Y` | Отменить / повторить |
-| `Ctrl+S` | Сохранить сейчас |
-| `Ctrl+Shift+S` | Сохранить шаблон в файл `.sticker` |
-| `Ctrl+O` | Открыть шаблон |
-| `Ctrl+P` | Перейти к печати / напечатать |
-| `Ctrl+D` | Дублировать элемент |
-| `Ctrl+X` | Повернуть вид макета на 90° (печать не меняется) |
-| `Ctrl+C` / `Ctrl+V` | Копировать / вставить элемент |
-| `Delete` | Удалить элемент |
-| `Стрелки` | Сдвиг на 0,5 мм (`Shift` — на 5 мм) |
-| `Shift` при перетаскивании | Отключить привязку к сетке |
-| `Shift` при повороте | Шаг 15° |
-| `Ctrl + колесо` | Масштаб холста |
-| `Esc` | Снять выделение |
-
-Горячие клавиши работают в русской и английской раскладке. Стрелки, `Delete` и `Ctrl+Z`
-действуют на элемент, когда фокус на холсте — кликните по этикетке, а не по полю ввода.
-Внутри текстового поля `Ctrl+Z` отменяет ввод текста.
-
-## Форматы файлов
-
-**`.sticker`** — наш формат хранения и обмена шаблонами. Это обычный текстовый JSON
-в UTF-8 с версией формата:
+**`.sticker`** is the native template format: plain UTF-8 JSON with a format version.
 
 ```json
 {
   "format": "stickerprint",
   "formatVersion": 1,
   "app": "StickerPrint",
-  "savedAt": "2026-11-30T12:00:00.000Z",
-  "template": {
-    "schema": 1,
-    "name": "Термо 58 × 40",
-    "widthMm": 58,
-    "heightMm": 40,
-    "printMode": "thermal",
-    "elements": [ ... ],
-    "fields": [ ... ],
-    "counter": { ... },
-    "sheet": { ... },
-    "offsets": { "x": 0, "y": 0 }
-  }
+  "template": { "schema": 1, "name": "Thermal 50 × 30", "widthMm": 50, "heightMm": 30 }
 }
 ```
 
-- **Открыть:** кнопка «Открыть…» в левой панели, `Ctrl+O` или двойной клик по `.sticker`
-  (после установки приложения через установщик).
-- **Сохранить как:** кнопка «Сохранить как…», `Ctrl+Shift+S` или «Сохранить…» в инспекторе.
-- Внутри приложения шаблоны автоматически сохраняются в `templates.json`; `.sticker` нужен
-  для переноса, резервных копий и обмена между компьютерами.
+- Open: **Open…** in the left panel, `Ctrl+O`, drag & drop or double-click after installation.
+- Save as: **Save as…**, `Ctrl+Shift+S`, or **Save…** in the inspector.
+- Templates are auto-saved internally to `%APPDATA%\sticker-print\templates.json`.
 
-### BarTender `.btw`
+## Updates
 
-BarTender использует закрытый бинарный формат `.btw` без публичной спецификации
-(подтверждено документацией Seagull Scientific: конвертации из/в другие форматы нет).
-Поэтому **редактировать объекты `.btw` напрямую нельзя** — ни у нас, ни у других программ
-без самого BarTender.
+Click the version badge in the title bar → **Updates**.
 
-Что умеет StickerPrint:
+- Set the update source: a network folder or a URL to `updates.json`.
+- Click **Check**, then **Download and install**. The installer is verified with SHA-256,
+  the app closes, updates silently and starts again.
+- Auto-check on startup can be enabled.
 
-1. Открыть `.btw` и **извлечь встроенное превью** этикетки (PNG), если оно есть в файле.
-2. Показать найденные текстовые строки из файла. Их можно **скопировать** или **сохранить в TXT**.
-3. Создать новый шаблон нужного размера, положить превью **подложкой** (40% прозрачности)
-   и обвести элементы заново — текстом, штрихкодами, QR и т.д.
-4. Сохранить результат в `.sticker` — дальше печать и редактирование без BarTender.
+An update folder contains `updates.json` and the installer. A local folder can be placed at
+`C:\ProgramData\StickerPrint\updates\updates.json`; the app finds it automatically.
 
-Подложку можно скрыть или удалить в разделе «Слои». Если превью в `.btw` не найдено,
-экспортируйте из BarTender PNG/PDF (File → Export Image) и используйте изображение
-как подложку вручную.
+The portable build cannot update itself; replace the executable manually.
 
-## Где хранятся данные
+## Printer setup
 
-- Шаблоны: `%APPDATA%\sticker-print\templates.json`
-- Настройки и черновики таблиц: `%APPDATA%\sticker-print\settings.json`
-- Положение окна: `%APPDATA%\sticker-print\window.json`
+Printing goes through the Windows driver.
 
-Файлы пишутся атомарно, предыдущая версия сохраняется рядом как `.bak`.
-Кнопка **«Папка данных»** в левой панели открывает эту папку.
-Для переноса шаблона на другой компьютер используйте **Экспорт/Импорт** в меню шаблонов.
+**Thermal printer (Zebra, TSC, Xprinter, Godex, …):**
 
-## Структура проекта
+1. Install the manufacturer’s driver, not a generic one.
+2. Create a media size matching the page: width × height in mm (including the feed gap if your
+   driver expects that).
+3. Margins 0, scale 100 %, no “fit to page”.
+4. Select the printer and **Thermal** mode in the app.
+5. Correct the position with **Print offset X/Y** if needed.
+
+**A4 label sheets:** A4 media, 100 % scale, margins 0; configure sheet margins, gaps and rows
+in Page setup.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
+| `Ctrl+S` | Save now |
+| `Ctrl+Shift+S` | Save template to `.sticker` |
+| `Ctrl+O` | Open template |
+| `Ctrl+P` | Go to print / print |
+| `Ctrl+D` | Duplicate element |
+| `Ctrl+X` | Rotate design view 90° (print unchanged) |
+| `Ctrl+C` / `Ctrl+V` | Copy / paste element |
+| `Delete` | Delete element |
+| Arrow keys | Move 0.5 mm (`Shift` — 5 mm) |
+| `Shift` while dragging | Disable snapping |
+| `Shift` while rotating | 15° steps |
+| `Ctrl + wheel` | Canvas zoom |
+| `Esc` | Clear selection |
+
+Shortcuts work with Russian and English keyboard layouts. Arrow keys, `Delete` and `Ctrl+Z`
+act on the canvas when it has focus; inside a text field normal text editing applies.
+
+## Data storage
+
+- Templates: `%APPDATA%\sticker-print\templates.json`
+- Settings and draft tables: `%APPDATA%\sticker-print\settings.json`
+- Window state: `%APPDATA%\sticker-print\window.json`
+- Update settings: `%APPDATA%\sticker-print\update-settings.json`
+
+Writes are atomic; the previous version is kept as `.bak`. The **Data folder** button opens
+this folder.
+
+## Build from source
+
+Requirements: Node.js 20+.
+
+```bat
+git clone https://github.com/Andante944/label-print-programm.git
+cd label-print-programm
+npm install
+npm start
+```
+
+Build the Windows installers:
+
+```bat
+npm run dist
+```
+
+Output:
+
+- `dist\StickerPrint-Setup-0.2.5.exe`
+- `dist\StickerPrint-Portable-0.2.5.exe`
+
+Prepare an update folder:
+
+```bat
+npm run make-update
+```
+
+Checks and smoke test:
+
+```bat
+npm run check
+npm run smoke
+```
+
+The smoke test checks the designer, all element types, printing to PDF, page setup, serial
+numbers, thermal roll layout, localization and update downloading, and writes screenshots/PDF
+to `smoke\`.
+
+## Project structure
 
 ```
-sticker-print/
-├─ electron/
-│  ├─ main.js          — окно, IPC, тихая печать, PDF, хранилище
-│  ├─ preload.js       — безопасный мост renderer ↔ main
-│  └─ print-preload.js — мост для печатного окна
-├─ app/
-│  ├─ index.html       — интерфейс
-│  ├─ print.html       — печатный документ
-│  ├─ css/             — стили интерфейса и печати
-│  ├─ js/
-│  │  ├─ model.js      — модель шаблона, полей, элементов, подстановки
-│  │  ├─ store.js      — состояние, история, сохранение
-│  │  ├─ render.js     — рендер элементов (экран/печать)
-│  │  ├─ layout.js     — раскладка термо и A4
-│  │  ├─ designer.js   — холст, перетаскивание, ручки
-│  │  ├─ inspector.js  — свойства шаблона и элементов
-│  │  ├─ data.js       — таблица данных и CSV
-│  │  ├─ print.js      — предпросмотр и печать
-│  │  ├─ templates.js  — библиотека шаблонов
-│  │  ├─ ui.js         — модальные окна и уведомления
-│  │  └─ app.js        — запуск, вкладки, горячие клавиши
-│  └─ vendor/          — JsBarcode и qrcode-generator (MIT)
-├─ build/              — иконки
-├─ scripts/check.js    — синтаксическая проверка
-└─ start.bat
+electron/      main process, silent printing, PDF, storage, updates
+app/           renderer: UI, designer, inspector, data, print, i18n
+  vendor/      JsBarcode, qrcode-generator (MIT)
+build/         application icons
+scripts/       check, update manifest generator
 ```
 
-## Ограничения текущей версии
+## Limitations
 
-- Нет прямой генерации ZPL/TSPL — печать через драйвер Windows (как у BarTender в режиме драйвера).
-- Один счётчик на шаблон.
-- Только системные шрифты Windows (без загрузки своих TTF).
-- Нет базы данных и сетевого режима: данные лежат в JSON-файлах на компьютере.
-- За один раз можно отправить до 2000 этикеток; больше — разделите на части.
-- Тихая печать работает только в настольном приложении; в браузере интерфейс можно открыть
-  для просмотра, но печать оттуда недоступна.
+- No direct ZPL/TSPL generation; printing uses the Windows driver.
+- One counter and one serial barcode definition per template.
+- System fonts only.
+- Up to 2000 labels per print job.
+- Tables: equal column widths, no per-cell formatting yet, static rows.
+- No database or network mode; data is stored in local JSON files.
+- Portable build cannot self-update.
 
-## Лицензии библиотек
+## Third-party components
 
 - [JsBarcode](https://github.com/lindell/JsBarcode) — MIT
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) — MIT
 - Electron — MIT
+
+See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## License
+
+[MIT](LICENSE) © Etichete

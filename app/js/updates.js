@@ -37,7 +37,7 @@
       progressEl.hidden = false;
       progressEl.value = Math.max(0, Math.min(100, payload.percent));
       if (payload.phase === 'download') {
-        setStatus('Скачивание обновления: ' + payload.percent + '%', '');
+        setStatus(SP.i18n.t('updates.downloadPercent', { percent: payload.percent }), '');
       }
     }
   }
@@ -51,7 +51,7 @@
   function formatSize(bytes) {
     if (!bytes) return '';
     var mb = bytes / (1024 * 1024);
-    return (mb >= 10 ? Math.round(mb) : mb.toFixed(1)) + ' МБ';
+    return (mb >= 10 ? Math.round(mb) : mb.toFixed(1)) + ' ' + SP.i18n.t('unit.mb');
   }
 
   async function open(prefill) {
@@ -78,11 +78,11 @@
     body.innerHTML =
       '<div class="update-top">' +
       '<div class="side-meta"><span>Текущая версия</span><strong>' + U.escapeHtml(currentVersion) + '</strong></div>' +
-      '<div class="side-meta"><span>Последняя проверка</span><strong>' + U.escapeHtml(settings.lastCheckAt ? new Date(settings.lastCheckAt).toLocaleString('ru-RU') : '—') + '</strong></div>' +
+      '<div class="side-meta"><span>' + U.escapeHtml(SP.i18n.t('updates.lastCheck')) + '</span><strong>' + U.escapeHtml(settings.lastCheckAt ? new Date(settings.lastCheckAt).toLocaleString(SP.i18n.getLang() === 'ru' ? 'ru-RU' : 'en-GB') : '—') + '</strong></div>' +
       '</div>' +
       '<div class="update-field">' +
       '<label class="mini-label" for="update-source">Источник обновлений</label>' +
-      '<input class="input" id="update-source" spellcheck="false" placeholder="\\\\server\\share\\StickerPrint\\updates.json или https://сайт/updates.json" value="' + U.escapeHtml(settings.source || '') + '">' +
+      '<input class="input" id="update-source" spellcheck="false" placeholder="' + U.escapeHtml(SP.i18n.t('updates.sourcePlaceholder')) + '" value="' + U.escapeHtml(settings.source || '') + '">' +
       '<div class="hint" style="margin-top:5px">Папка с <b>updates.json</b> и установщиком, либо прямой URL к updates.json. Для сетевой папки нужен доступ на чтение.</div>' +
       '</div>' +
       '<label class="check" style="margin-top:10px"><input type="checkbox" id="update-auto"' + (settings.autoCheck !== false ? ' checked' : '') + '><span>Проверять при запуске</span></label>' +
@@ -134,8 +134,8 @@
       if (prefill.source) sourceInput.value = prefill.source;
       if (installButton) installButton.disabled = false;
       var notes = prefill.notes ? '\n' + prefill.notes : '';
-      setStatus('Доступна версия ' + prefill.latest + ' (сейчас ' + prefill.current + ').' + notes +
-        (prefill.size ? '\nРазмер: ' + formatSize(prefill.size) : ''), 'warn');
+      setStatus(SP.i18n.t('updates.available', { latest: prefill.latest, current: prefill.current }) + notes +
+        (prefill.size ? '\n' + SP.i18n.t('updates.size', { size: formatSize(prefill.size) }) : ''), 'warn');
     } else if (!settings.source) {
       setStatus('Укажите источник обновлений: сетевую папку или URL к updates.json.', 'warn');
     } else {
@@ -185,13 +185,13 @@
       checked = result;
       if (installButton) installButton.disabled = !result.hasUpdate;
       if (!result.hasUpdate) {
-        setStatus('Установлена последняя версия: ' + result.current + '.', 'ok');
+        setStatus(SP.i18n.t('updates.latest', { version: result.current }), 'ok');
         return;
       }
-      setStatus('Доступна версия ' + result.latest + ' (сейчас ' + result.current + ').' +
+      setStatus(SP.i18n.t('updates.available', { latest: result.latest, current: result.current }) +
         (result.notes ? '\n' + result.notes : '') +
-        (result.size ? '\nРазмер: ' + formatSize(result.size) : '') +
-        '\nНажмите «Скачать и установить».', 'warn');
+        (result.size ? '\n' + SP.i18n.t('updates.size', { size: formatSize(result.size) }) : '') +
+        '\n' + SP.i18n.t('updates.clickInstall'), 'warn');
     }
 
     async function doInstall() {
@@ -243,8 +243,8 @@
       if (!picked || !picked.ok || picked.canceled) return;
       var confirmed = await ui.confirm({
         title: 'Установить обновление из файла?',
-        message: 'Будет запущен «' + picked.fileName + '». Приложение закроется и перезапустится.',
-        okText: 'Установить'
+        message: SP.i18n.t('updates.confirmFile', { name: picked.fileName }),
+        okText: SP.i18n.t('updates.install')
       });
       if (!confirmed) return;
       setStatus('Запускаю установщик…', 'ok');

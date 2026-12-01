@@ -1,11 +1,19 @@
 {
   "name": "sticker-print",
-  "version": "0.2.4",
-  "description": "StickerPrint — простая программа для дизайна и печати стикеров (упрощённый BarTender)",
+  "version": "0.2.5",
+  "description": "StickerPrint — label and sticker designer with direct thermal, thermal transfer and A4 printing (simplified BarTender alternative)",
   "main": "electron/main.js",
   "author": "Etichete",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Andante944/Label-Print-Programm.git"
+  },
+  "homepage": "https://github.com/Andante944/Label-Print-Programm",
+  "bugs": {
+    "url": "https://github.com/Andante944/Label-Print-Programm/issues"
+  },
   "engines": {
     "node": ">=20"
   },
@@ -14,6 +22,7 @@
     "check": "node scripts/check.js",
     "smoke": "set STICKER_SMOKE=1&& electron .",
     "make-update": "node scripts/make-update.js",
+    "shortcut": "powershell -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1",
     "pack": "electron-builder --dir",
     "dist": "electron-builder"
   },
@@ -49,7 +58,7 @@
       {
         "ext": "sticker",
         "name": "StickerPrint Label",
-        "description": "Шаблон этикетки StickerPrint",
+        "description": "StickerPrint label template",
         "role": "Editor",
         "icon": "build/icon.ico"
       }
@@ -58,6 +67,9 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
       "artifactName": "StickerPrint-Setup-${version}.${ext}",
       "shortcutName": "StickerPrint"
     },

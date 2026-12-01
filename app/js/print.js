@@ -83,12 +83,12 @@
     var printers = store.state.printers || [];
     var selected = store.state.lastPrinter;
     var options = printers.map(function (p) {
-      return '<option value="' + esc(p.name) + '"' + (p.name === selected ? ' selected' : '') + '>' +
-        esc(p.displayName || p.name) + (p.isDefault ? ' (по умолчанию)' : '') + '</option>';
+      return '<option data-i18n-skip value="' + esc(p.name) + '"' + (p.name === selected ? ' selected' : '') + '>' +
+        esc(p.displayName || p.name) + (p.isDefault ? SP.i18n.t('print.defaultPrinter') : '') + '</option>';
     }).join('');
-    if (!printers.length) options = '<option value="">Нет доступных принтеров</option>';
+    if (!printers.length) options = '<option data-i18n-skip value="">' + esc(SP.i18n.t('print.noPrinters')) + '</option>';
     if (selected && printers.length && !printers.some(function (p) { return p.name === selected; })) {
-      options = '<option value="' + esc(selected) + '" selected>' + esc(selected) + ' — не найден</option>' + options;
+      options = '<option data-i18n-skip value="' + esc(selected) + '" selected>' + esc(SP.i18n.t('print.printerMissing', { name: selected })) + '</option>' + options;
     }
 
     var html = '<div class="printer-row">' +
@@ -197,11 +197,13 @@
       '<input class="input compact" style="width:70px;height:26px;text-align:right" type="number" min="1" max="2000" step="1" data-global-copies value="' + store.globalCopies() + '">' +
       '</div>' +
       '<div class="side-meta"><span>Всего этикеток</span><strong id="print-total">' + labels + '</strong></div>' +
-      '<div class="side-meta"><span>Шаблон</span><strong>' + esc(t.name) + '</strong></div>' +
+      '<div class="side-meta"><span>' + esc(SP.i18n.t('print.template')) + '</span><strong data-i18n-skip>' + esc(t.name) + '</strong></div>' +
       (serialElement
-        ? '<div class="side-meta"><span>Серия</span><strong>' +
-          M.serialValues(serialElement.serial).length + ' знач. × ' +
-          serialElement.serial.copies + ' копий</strong></div>'
+        ? '<div class="side-meta"><span>' + esc(SP.i18n.t('print.series')) + '</span><strong>' +
+          esc(SP.i18n.t('print.serialMeta', {
+            values: M.serialValues(serialElement.serial).length,
+            copies: serialElement.serial.copies
+          })) + '</strong></div>'
         : '') +
       '</div>';
 
@@ -227,10 +229,14 @@
         '<div><label class="mini-label">Зазор по ширине</label><input class="input compact" type="number" min="0" max="20" step="0.5" data-thermal-gap-x value="' + thermalInfo.gapX + '"></div>' +
         '<div><label class="mini-label">Зазор по длине</label><input class="input compact" type="number" min="0" max="20" step="0.5" data-label-gap value="' + gap + '"></div>' +
         '</div>' +
-        '<div class="hint" style="margin-top:5px">В рулон ' + thermalInfo.rollWidth + ' мм помещается <b>' + thermalInfo.autoCols +
-        '</b> в ряд. Шаг: ' + (t.widthMm + thermalInfo.gapX) + ' мм.' +
+        '<div class="hint" style="margin-top:5px">' +
+        SP.i18n.t('print.thermalFits', {
+          roll: thermalInfo.rollWidth,
+          cols: thermalInfo.autoCols,
+          step: t.widthMm + thermalInfo.gapX
+        }) +
         (thermalInfo.requestedCols > thermalInfo.autoCols
-          ? ' <span style="color:#b23a2c">Запрошено ' + thermalInfo.requestedCols + ' — не помещается.</span>'
+          ? ' <span style="color:#b23a2c">' + esc(SP.i18n.t('print.thermalTooMany', { requested: thermalInfo.requestedCols })) + '</span>'
           : '') +
         '</div>' +
         '<button type="button" class="btn btn-ghost" style="width:100%;margin-top:6px;height:27px;font-size:11.5px" data-action="printer-properties">Настройки драйвера…</button>' +
@@ -245,7 +251,7 @@
       '<div class="print-actions">' +
       '<button type="button" class="btn btn-primary" data-action="print"' + (busy ? ' disabled' : '') + '>' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>' +
-      'Печать' + (labels ? ' (' + labels + ')' : '') + '</button>' +
+      esc(SP.i18n.t('print.button')) + (labels ? ' (' + labels + ')' : '') + '</button>' +
       '<button type="button" class="btn btn-soft" data-action="pdf"' + (busy ? ' disabled' : '') + '>' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3v11"/><path d="m8 10 4 4 4-4"/><path d="M5 20h14"/></svg>' +
       'Сохранить PDF</button>' +
@@ -320,8 +326,10 @@
     var mode = t.printMode || 'thermal';
     var pages = SP.layout.buildPages(t, labels, { mode: mode, sheet: t.sheet, offsets: t.offsets });
     if (previewSummaryEl) {
-      previewSummaryEl.textContent = labels.length + ' ' + plural(labels.length, ['этикетка', 'этикетки', 'этикеток']) +
-        ' · ' + pages.length + ' ' + plural(pages.length, ['страница', 'страницы', 'страниц']);
+      previewSummaryEl.textContent = SP.i18n.t('print.labelsPages', {
+        labels: labels.length + ' ' + SP.i18n.labelWord(labels.length),
+        pages: pages.length + ' ' + SP.i18n.pageWord(pages.length)
+      });
 
       previewEl.innerHTML = '';
       var avail = Math.max(240, previewEl.clientWidth - 40);
@@ -336,13 +344,19 @@
         block.appendChild(wrapScaled(pageNode(t, page), pageW, pageH, scale));
         var caption = document.createElement('div');
         caption.className = 'preview-caption';
-        caption.textContent = 'Лист 1 из ' + pages.length + ' · ' + SP.layout.summary(t, t.sheet);
+        caption.textContent = SP.i18n.t('print.sheetCaption', {
+          pages: pages.length,
+          summary: SP.layout.summary(t, t.sheet)
+        });
         block.appendChild(caption);
         previewEl.appendChild(block);
         if (pages.length > 1) {
           var more = document.createElement('div');
           more.className = 'preview-more';
-          more.textContent = 'Ещё ' + (pages.length - 1) + ' ' + plural(pages.length - 1, ['лист', 'листа', 'листов']) + ' будет напечатано';
+          more.textContent = SP.i18n.t('print.moreSheets', {
+            n: pages.length - 1,
+            word: SP.i18n.sheetWord(pages.length - 1)
+          });
           previewEl.appendChild(more);
         }
       } else {
@@ -363,7 +377,10 @@
         if (labels.length > shown.length) {
           var moreT = document.createElement('div');
           moreT.className = 'preview-more';
-          moreT.textContent = '… и ещё ' + (labels.length - shown.length) + ' ' + plural(labels.length - shown.length, ['этикетка', 'этикетки', 'этикеток']);
+          moreT.textContent = SP.i18n.t('print.moreLabels', {
+            n: labels.length - shown.length,
+            word: SP.i18n.labelWord(labels.length - shown.length)
+          });
           previewEl.appendChild(moreT);
         }
       }
@@ -401,7 +418,7 @@
       renderPreview();
     } else if (action === 'refresh-printers') {
       store.refreshPrinters().then(function (list) {
-        ui.toast(list.length ? 'Принтеров найдено: ' + list.length : 'Принтеры не найдены', list.length ? 'ok' : 'warn');
+        ui.toast(list.length ? SP.i18n.t('print.foundPrinters', { n: list.length }) : SP.i18n.t('print.noPrintersFound'), list.length ? 'ok' : 'warn');
       });
     } else if (action === 'printer-properties') {
       openPrinterProperties(store.state.lastPrinter);
@@ -608,10 +625,10 @@
       return;
     }
     window.desktop.openPrinterProperties(name).then(function (res) {
-      if (res && !res.ok) ui.toast(res.error || 'Не удалось открыть настройки драйвера', 'error');
-      else ui.toast('Открываю настройки драйвера «' + name + '»', 'ok');
+      if (res && !res.ok) ui.toast(res.error || SP.i18n.t('print.driverOpenFailed'), 'error');
+      else ui.toast(SP.i18n.t('print.openingDriver', { printer: name }), 'ok');
     }).catch(function (err) {
-      ui.toast('Не удалось открыть настройки: ' + err.message, 'error');
+      ui.toast(SP.i18n.t('print.settingsOpenError', { message: err.message }), 'error');
     });
   }
 
@@ -624,34 +641,43 @@
     var thermalInfo = SP.layout.thermalInfo(t);
     var gap = thermalInfo.gapY;
     var pageText = mode === 'sheet'
-      ? t.sheet.paperWidthMm + ' × ' + t.sheet.paperHeightMm + ' мм (лист)'
-      : thermalInfo.pageWidth + ' × ' + thermalInfo.pageHeight + ' мм (этикетка ' +
-        t.widthMm + ' × ' + t.heightMm + ', зазор ' + gap + ')';
+      ? SP.i18n.t('check.pageSheet', { w: t.sheet.paperWidthMm, h: t.sheet.paperHeightMm })
+      : SP.i18n.t('check.pageLabel', {
+        w: thermalInfo.pageWidth,
+        h: thermalInfo.pageHeight,
+        lw: t.widthMm,
+        lh: t.heightMm,
+        gap: gap
+      });
     var grid = mode === 'sheet' ? SP.layout.summary(t, t.sheet) : '';
     var copies = store.labelCount();
     var driverHint = mode === 'sheet'
-      ? 'A4, поля 0, масштаб 100%'
-      : thermalInfo.pageWidth + ' × ' + thermalInfo.pageHeight + ' мм, поля 0, масштаб 100%';
+      ? SP.i18n.t('check.driverHint')
+      : SP.i18n.t('check.driverHintThermal', { w: thermalInfo.pageWidth, h: thermalInfo.pageHeight });
 
     var body = '<div class="modal-message">' +
       '<div class="check-grid">' +
-      checkRow(name ? (printer ? 'ok' : 'bad') : 'bad', 'Принтер',
-        name ? esc(name) + (printer ? ' — найден' : ' — нет в системе') : '<b>не выбран</b>') +
-      checkRow('ok', 'Режим', mode === 'sheet' ? 'Лист A4' : 'Термо (рулон)') +
-      (mode !== 'sheet' ? checkRow('ok', 'Метод', t.printMethod === 'transfer' ? 'Термотрансфер' : 'Термопечать') : '') +
-      checkRow('ok', 'Страница', esc(pageText)) +
+      checkRow(name ? (printer ? 'ok' : 'bad') : 'bad', SP.i18n.t('check.printer'),
+        name ? esc(name) + (printer ? SP.i18n.t('check.found') : SP.i18n.t('check.missing')) : SP.i18n.t('check.notSelected')) +
+      checkRow('ok', SP.i18n.t('check.mode'), mode === 'sheet' ? SP.i18n.t('insp.sheet') : SP.i18n.t('print.thermalRoll')) +
+      (mode !== 'sheet' ? checkRow('ok', SP.i18n.t('check.method'), t.printMethod === 'transfer' ? SP.i18n.t('print.transfer') : SP.i18n.t('print.thermal')) : '') +
+      checkRow('ok', SP.i18n.t('check.page'), esc(pageText)) +
       (mode !== 'sheet'
-        ? checkRow(thermalInfo.cols === thermalInfo.requestedCols ? 'ok' : 'bad', 'В ряд',
-          thermalInfo.cols + ' из ' + thermalInfo.requestedCols + ' (рулон ' + thermalInfo.rollWidth + ' мм)')
+        ? checkRow(thermalInfo.cols === thermalInfo.requestedCols ? 'ok' : 'bad', SP.i18n.t('check.across'),
+          esc(SP.i18n.t('check.acrossValue', {
+            cols: thermalInfo.cols,
+            requested: thermalInfo.requestedCols,
+            roll: thermalInfo.rollWidth
+          })))
         : '') +
-      (mode !== 'sheet' ? checkRow('ok', 'Зазор', gap + ' мм') : '') +
-      (grid ? checkRow('ok', 'Раскладка', esc(grid)) : '') +
-      checkRow(copies > 0 ? 'ok' : 'info', 'В таблице', copies + ' ' + plural(copies, ['этикетка', 'этикетки', 'этикеток'])) +
-      checkRow('ok', 'Смещение', 'X ' + t.offsets.x + ' мм, Y ' + t.offsets.y + ' мм') +
-      checkRow('info', 'Драйвер', 'формат бумаги и масштаб не видны программе — проверьте в настройках драйвера') +
+      (mode !== 'sheet' ? checkRow('ok', SP.i18n.t('check.gap'), SP.i18n.t('check.gapValue', { gap: gap })) : '') +
+      (grid ? checkRow('ok', SP.i18n.t('check.layout'), esc(grid)) : '') +
+      checkRow(copies > 0 ? 'ok' : 'info', SP.i18n.t('check.inTable'), esc(SP.i18n.t('print.labelsCount', { n: copies, word: SP.i18n.labelWord(copies) }))) +
+      checkRow('ok', SP.i18n.t('check.offset'), esc(SP.i18n.t('check.offsetValue', { x: t.offsets.x, y: t.offsets.y }))) +
+      checkRow('info', SP.i18n.t('check.driver'), esc(SP.i18n.t('check.driverUnknown'))) +
       '</div>' +
-      '<p style="margin-bottom:6px">Что должно быть в драйвере Windows: <b>' + esc(driverHint) + '</b>, родной драйвер принтера, без «вписать в страницу».</p>' +
-      '<p class="hint" style="margin:0 0 6px">«Тест 1 шт.» отправит одну этикетку с демо-данными без диалога. «PDF-проверка» позволит посмотреть макет, не расходуя бумагу.</p>' +
+      '<p style="margin-bottom:6px">' + esc(SP.i18n.t('check.driverWhat')) + ' <b>' + esc(driverHint) + '</b>' + esc(SP.i18n.t('check.driverNative')) + '</p>' +
+      '<p class="hint" style="margin:0 0 6px">' + esc(SP.i18n.t('check.demoHint')) + '</p>' +
       '<div id="print-test-status" class="hint" style="min-height:18px;margin:0"></div>' +
       '</div>';
 
@@ -687,11 +713,11 @@
       return;
     }
     if (!job.printer.deviceName) {
-      setCheckStatus(bodyEl, 'Сначала выберите принтер в списке справа.', true);
+      setCheckStatus(bodyEl, SP.i18n.t('print.selectPrinterRight'), true);
       return;
     }
     if (!window.desktop || !window.desktop.printJob) {
-      setCheckStatus(bodyEl, 'Печать доступна только в настольном приложении StickerPrint.', true);
+      setCheckStatus(bodyEl, SP.i18n.t('print.desktopOnly'), true);
       return;
     }
     var problems = store.validateJob(job);
@@ -701,7 +727,7 @@
       return;
     }
 
-    setCheckStatus(bodyEl, 'Отправка 1 этикетки на «' + job.printer.deviceName + '»…', false);
+    setCheckStatus(bodyEl, SP.i18n.t('print.sendingLabel', { printer: job.printer.deviceName }), false);
     setBusy(true);
     try {
       var result = await window.desktop.printJob(job);
@@ -711,8 +737,8 @@
         showPrintError(result && result.error ? result.error : 'Принтер вернул ошибку', job);
         return;
       }
-      setCheckStatus(bodyEl, 'Готово: тестовая этикетка отправлена на «' + job.printer.deviceName + '».', false);
-      ui.toast('Тестовая этикетка отправлена на печать', 'ok');
+      setCheckStatus(bodyEl, SP.i18n.t('print.testSent', { printer: job.printer.deviceName }), false);
+      ui.toast(SP.i18n.t('print.testSentToast'), 'ok');
       if (result.warning) ui.toast(result.warning, 'warn');
     } catch (err) {
       setBusy(false);
@@ -744,8 +770,8 @@
     setBusy(true);
     try {
       var result = await window.desktop.exportPdf(job);
-      if (result && result.ok) ui.toast('PDF-проверка сохранена: ' + result.path, 'ok', { timeout: 7000 });
-      else if (result && !result.canceled) ui.toast(result.error || 'Не удалось сохранить PDF', 'error');
+      if (result && result.ok) ui.toast(SP.i18n.t('print.pdfCheckSaved', { path: result.path }), 'ok', { timeout: 7000 });
+      else if (result && !result.canceled) ui.toast(result.error || SP.i18n.t('print.pdfSaveFailed'), 'error');
     } catch (err) {
       ui.toast('Не удалось сохранить PDF: ' + err.message, 'error');
     } finally {
@@ -829,7 +855,10 @@
       if (!result || !result.ok) {
         showPrintError(result && result.error ? result.error : 'Неизвестная ошибка', job);
       } else {
-        ui.toast('Отправлено на печать: ' + job.labelCount + ' ' + plural(job.labelCount, ['этикетка', 'этикетки', 'этикеток']), 'ok');
+        ui.toast(SP.i18n.t('print.sentCount', {
+          n: job.labelCount,
+          word: SP.i18n.labelWord(job.labelCount)
+        }), 'ok');
         if (result.warning) ui.toast(result.warning, 'warn');
       }
     } catch (err) {
@@ -872,7 +901,7 @@
       if (!result || !result.ok) {
         showPrintError(result && result.error ? result.error : 'Не удалось сохранить PDF', job);
       } else {
-        ui.toast('PDF сохранён: ' + result.path, 'ok', { timeout: 7000 });
+        ui.toast(SP.i18n.t('print.pdfSaved', { path: result.path }), 'ok', { timeout: 7000 });
       }
     } catch (err) {
       ui.toast('Не удалось сохранить PDF: ' + err.message, 'error');

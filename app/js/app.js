@@ -190,6 +190,46 @@
     });
   }
 
+  function initLanguage() {
+    var root = document.getElementById('lang-switch');
+    function sync() {
+      var lang = SP.i18n.getLang();
+      if (root) {
+        root.querySelectorAll('[data-lang]').forEach(function (btn) {
+          var active = btn.dataset.lang === lang;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+      }
+      if (document.documentElement) document.documentElement.lang = lang;
+    }
+
+    if (root) {
+      root.addEventListener('click', function (event) {
+        var btn = U.closest(event.target, '[data-lang]');
+        if (btn) SP.i18n.setLang(btn.dataset.lang);
+      });
+    }
+
+    SP.i18n.onLangChange(function () {
+      sync();
+      var tasks = [
+        function () { SP.templatesUI.render(); },
+        function () { SP.designer.render(); },
+        function () { SP.inspector.render(); },
+        function () { SP.dataUI.render(); },
+        function () { SP.print.renderSide(); },
+        function () { SP.print.renderPreview(); }
+      ];
+      tasks.forEach(function (fn) {
+        try { fn(); } catch (err) { console.error(err); }
+      });
+      try { SP.i18n.applyTranslations(document.body); } catch (err) { console.error(err); }
+    });
+
+    sync();
+  }
+
   async function boot() {
     designScreen = document.getElementById('design-screen');
     printScreen = document.getElementById('print-screen');
@@ -206,6 +246,7 @@
     initSaveState();
     initShortcuts();
     initTitle();
+    initLanguage();
 
     await store.init();
     setTabUI(store.state.tab || 'design');
@@ -232,6 +273,50 @@
   /* ------------------------------------------------------------------ */
   /* Диагностические хуки (используются smoke-тестом)                    */
   /* ------------------------------------------------------------------ */
+
+  function languageCheck() {
+    try {
+      var i18n = SP.i18n;
+      var before = i18n.getLang();
+      var btn = document.querySelector('#main-tabs .seg-btn[data-tab="design"]');
+      var ruText = btn ? btn.textContent : '';
+      var nameNode = document.querySelector('.tpl-name');
+      var nameBefore = nameNode ? nameNode.textContent : '';
+      var canvasHost = document.getElementById('canvas-label');
+      var canvasBefore = canvasHost ? canvasHost.textContent : '';
+
+      i18n.setLang('en');
+      var enText = btn ? btn.textContent : '';
+      var nameNodeEn = document.querySelector('.tpl-name');
+      var nameAfter = nameNodeEn ? nameNodeEn.textContent : '';
+      var canvasHostEn = document.getElementById('canvas-label');
+      var canvasAfter = canvasHostEn ? canvasHostEn.textContent : '';
+      var head = document.querySelector('#inspector .insp-head h3');
+      var headEn = head ? head.textContent : '';
+      var enOk = enText.indexOf('Design') >= 0 && headEn === 'Template';
+      var userDataOk = nameAfter === nameBefore && canvasAfter === canvasBefore;
+
+      i18n.setLang('ru');
+      var backText = btn ? btn.textContent : '';
+      var backOk = backText === ruText;
+      var headBack = document.querySelector('#inspector .insp-head h3');
+      var headBackText = headBack ? headBack.textContent : '';
+
+      return {
+        ok: enOk && userDataOk && backOk,
+        enOk: enOk,
+        backOk: backOk,
+        userDataOk: userDataOk,
+        ruText: ruText,
+        enText: enText,
+        backText: backText,
+        headEn: headEn,
+        headBack: headBackText
+      };
+    } catch (err) {
+      return { ok: false, error: err.message, stack: err.stack };
+    }
+  }
 
   global.__SP_TEST__ = function () {
     try {
@@ -369,8 +454,10 @@
       var shortcutsOk = shortcutAdded && shortcutUndo && shortcutDup && shortcutRestored && shortcutPrint;
 
       t = store.active();
+      var lang = languageCheck();
       return {
-        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk && sheetRowsOk && richOk && dropOverlayOk && rotateOk && serialOk && gapOk && thermalMultiOk,
+        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk && sheetRowsOk && richOk && dropOverlayOk && rotateOk && serialOk && gapOk && thermalMultiOk && lang.ok,
+        lang: lang,
         templates: store.templates().length,
         active: t.name,
         elements: t.elements.length,

@@ -55,7 +55,7 @@
       var item = document.createElement('div');
       item.className = 'tpl-item' + (active && active.id === t.id ? ' is-active' : '');
       item.dataset.id = t.id;
-      item.title = t.name + ' — ' + t.widthMm + ' × ' + t.heightMm + ' мм';
+      item.title = t.name + ' — ' + t.widthMm + ' × ' + t.heightMm + ' ' + SP.i18n.t('unit.mm');
 
       var thumb = document.createElement('div');
       thumb.className = 'tpl-thumb';
@@ -67,7 +67,11 @@
       name.textContent = t.name;
       var size = document.createElement('div');
       size.className = 'tpl-size';
-      size.textContent = t.widthMm + ' × ' + t.heightMm + ' мм · ' + (t.printMode === 'sheet' ? 'лист' : 'термо');
+      size.textContent = SP.i18n.t('tpl.sizeMeta', {
+        w: t.widthMm,
+        h: t.heightMm,
+        mode: t.printMode === 'sheet' ? SP.i18n.t('tpl.modeSheet') : SP.i18n.t('tpl.modeThermal')
+      });
       meta.appendChild(name);
       meta.appendChild(size);
 
@@ -368,7 +372,7 @@
       : '<div class="btw-empty">Превью внутри файла не найдено — можно создать пустой шаблон нужного размера и повторить дизайн вручную.</div>';
 
     var textsHtml = texts.length
-      ? '<details class="btw-texts" open><summary>Текстовые строки из файла (' + texts.length + ')</summary>' +
+      ? '<details class="btw-texts" open><summary>' + SP.i18n.t('btw.textsFromFile', { n: texts.length }) + '</summary>' +
         '<div class="btw-text-list">' + texts.slice(0, 100).map(function (text) {
           return '<div>' + U.escapeHtml(text) + '</div>';
         }).join('') + '</div>' +
@@ -377,7 +381,7 @@
       : '<div class="hint" style="margin-top:8px">Текстовые строки в этом .btw не найдены — остаётся превью-подложка.</div>';
 
     var bodyHtml = '<div class="modal-message">' +
-      '<p><b>' + U.escapeHtml(result.fileName || '') + '</b> — файл BarTender. Формат закрытый: объекты (текст, штрихкоды, привязки к данным) нельзя импортировать как элементы.</p>' +
+      '<p><b data-i18n-skip>' + U.escapeHtml(result.fileName || '') + '</b> — файл BarTender. Формат закрытый: объекты (текст, штрихкоды, привязки к данным) нельзя импортировать как элементы.</p>' +
       (preview
         ? '<p>Мы извлекли картинку-превью. Создайте шаблон с подложкой, обведите элементы заново и сохраните в <b>.sticker</b> — дальше редактирование и печать идут без BarTender.</p>'
         : '<p>Создайте шаблон нужного размера и повторите дизайн вручную. Сохранять будем в <b>.sticker</b>.</p>') +

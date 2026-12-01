@@ -148,7 +148,7 @@
 
   L.summary = function (template, sheet) {
     var g = L.grid(template, sheet);
-    return g.cols + ' × ' + g.rows + ' = ' + g.perPage + ' шт. на лист';
+    return SP.i18n.t('layout.summary', { cols: g.cols, rows: g.rows, perPage: g.perPage });
   };
 
   SP.layout = L;

@@ -149,8 +149,13 @@
 
     var value = M.resolve(el.value, values);
     var isEan = el.symbology === 'EAN13' || el.symbology === 'UPC';
-    var textMm = (el.textSizePt || 6) * 25.4 / 72;
-    var band = isEan ? U.clamp(textMm / Math.max(1, el.h), 0.14, 0.3) : 0;
+    var eanText = isEan ? M.barcodeText(el.symbology, value) : '';
+    var eanNaturalEm = 0;
+    for (var ech = 0; ech < eanText.length; ech++) eanNaturalEm += eanText.charAt(ech) === ' ' ? 0.28 : 0.6;
+    var eanAvailableMm = Math.max(5, el.w * 0.84);
+    var eanFontMm = eanNaturalEm ? Math.min(eanAvailableMm / eanNaturalEm, 12) : 0;
+    var eanFontPt = U.clamp(eanFontMm * 72 / 25.4, 3, 40);
+    var band = isEan ? U.clamp(eanFontMm / Math.max(1, el.h), 0.14, 0.35) : 0;
     var offsetX = units.len(el.textOffsetXMm || 0);
     var offsetY = units.len(el.textOffsetYMm || 0);
     if (isEan) {
@@ -201,18 +206,11 @@
       digits.style.pointerEvents = 'none';
       digits.style.transform = 'translate(' + offsetX + ', ' + offsetY + ')';
       var bandLen = units.len(band * el.h);
-      var formatted = M.barcodeText(el.symbology, value);
-      var groups = formatted.split(' ').filter(function (part) { return part; });
+      var parts = eanText.split(' ').filter(function (part) { return part; });
       var isUpc = el.symbology === 'UPC';
-      var firstPart = groups.length ? groups[0] : '';
-      var lastPart = isUpc && groups.length > 1 ? groups[groups.length - 1] : '';
-      var middleGroups = isUpc ? groups.slice(1, -1) : groups.slice(1);
-      var middle = middleGroups.join(' ');
-      var emFactor = 0;
-      for (var ch = 0; ch < middle.length; ch++) emFactor += middle.charAt(ch) === ' ' ? 0.28 : 0.6;
-      var availableMm = Math.max(5, el.w * 0.84);
-      var maxByWidth = (availableMm / Math.max(1, emFactor)) * 72 / 25.4;
-      var fontPt = Math.min(el.textSizePt || 6, band * el.h * 0.9 * 72 / 25.4, maxByWidth);
+      var firstPart = parts.length ? parts[0] : '';
+      var lastPart = isUpc && parts.length > 1 ? parts[parts.length - 1] : '';
+      var middleParts = isUpc ? parts.slice(1, -1) : parts.slice(1);
 
       function digitsSpan(text, left, transform) {
         var span = document.createElement('span');
@@ -222,7 +220,7 @@
         span.style.top = '0';
         span.style.transform = transform;
         span.style.fontFamily = 'Arial, sans-serif';
-        span.style.fontSize = units.font(fontPt);
+        span.style.fontSize = units.font(eanFontPt);
         span.style.lineHeight = bandLen;
         span.style.color = el.lineColor || '#000000';
         span.style.whiteSpace = 'nowrap';
@@ -230,7 +228,8 @@
       }
 
       if (firstPart) digitsSpan(firstPart, 4, 'none');
-      if (middle) digitsSpan(middle, 50, 'translateX(-50%)');
+      if (middleParts[0]) digitsSpan(middleParts[0], isUpc ? 28 : 29, 'translateX(-50%)');
+      if (middleParts[1]) digitsSpan(middleParts[1], isUpc ? 70 : 71, 'translateX(-50%)');
       if (lastPart) digitsSpan(lastPart, 96, 'translateX(-100%)');
       host.appendChild(digits);
     } else if (el.showText) {

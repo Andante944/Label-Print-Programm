@@ -2,6 +2,12 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.2.17 — 2026-12-03
+
+- **EAN-13 / UPC-A digits follow the standard layout again**: the first digit is printed outside
+  the bars, the six-digit groups sit under the left and right halves, and there is a clear
+  separation in the middle. The digits are scaled to span the full barcode width.
+
 ## 0.2.16 — 2026-12-03
 
 - **Update button moved into the version dialog**: no separate button in the title bar. When a

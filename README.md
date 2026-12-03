@@ -18,6 +18,8 @@ account or internet connection is required.
   (so it can be parked aside) but is clipped in the preview and never printed.
 - **Elements:** text, barcode (Code 128, EAN-13, Code 39, UPC-A), QR code,
   image/logo, rectangle, ellipse, line and **table**.
+- **Barcode digits offset:** move the number under/inside a barcode left/right and up/down
+  with two millimetre values in the inspector.
 - **Rich text:** bold, italic, underline and colour for individual words inside one text block.
 - **Data fields** with formatting: text, number, price, date. Insert `{{name}}`, `{{price}}`,
   `{{date}}`, `{{counter}}`, `{{serial}}` into text, barcodes and table cells.

@@ -31,6 +31,15 @@ jobs:
       - name: Build installers
         run: npm run dist -- --publish never
 
+      - name: Write update notes
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/updates | Out-Null
+          git log -1 --pretty=%s | Out-File -Encoding utf8 dist/updates/notes.txt
+
+      - name: Prepare update manifest
+        run: npm run make-update
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -38,6 +47,7 @@ jobs:
           path: |
             dist/*Setup*.exe
             dist/*Portable*.exe
+            dist/updates/updates.json
           if-no-files-found: error
 
       - name: Publish release
@@ -47,4 +57,5 @@ jobs:
           files: |
             dist/*Setup*.exe
             dist/*Portable*.exe
+            dist/updates/updates.json
           generate_release_notes: true

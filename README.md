@@ -43,8 +43,8 @@ account or internet connection is required.
 Download the latest installer from
 [GitHub Releases](https://github.com/Andante944/label-print-programm/releases/latest).
 
-- **`StickerPrint-Setup-0.2.8.exe`** — Windows installer.
-- **`StickerPrint-Portable-0.2.8.exe`** — portable build, no installation.
+- **`StickerPrint-Setup-0.2.9.exe`** — Windows installer.
+- **`StickerPrint-Portable-0.2.9.exe`** — portable build, no installation.
 
 The installer:
 
@@ -160,6 +160,11 @@ Click the version badge in the title bar → **Updates**.
 An update folder contains `updates.json` and the installer. A local folder can be placed at
 `C:\ProgramData\StickerPrint\updates\updates.json`; the app finds it automatically.
 
+**GitHub updates are the default.** If no local update folder exists, the app uses
+`https://github.com/Andante944/Label-Print-Programm/releases/latest/download/updates.json`,
+so every release published on GitHub is offered automatically to all users. Each release
+contains `updates.json` with the SHA-256 of its installer.
+
 The portable build cannot update itself; replace the executable manually.
 
 ## Printer setup
@@ -230,8 +235,8 @@ npm run dist
 
 Output:
 
-- `dist\StickerPrint-Setup-0.2.8.exe`
-- `dist\StickerPrint-Portable-0.2.8.exe`
+- `dist\StickerPrint-Setup-0.2.9.exe`
+- `dist\StickerPrint-Portable-0.2.9.exe`
 
 Prepare an update folder:
 

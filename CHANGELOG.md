@@ -2,6 +2,18 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.2.9 — 2026-12-03
+
+- **New template asks what you print first**: "Этикетка в рулоне" or "Лист A4", then shows only
+  the matching sizes and sets the print mode of the new template.
+- **Page setup no longer shows A4 fields for thermal labels**: sheet paper, margins and grid
+  sections are hidden in thermal mode; the thermal sections are hidden in sheet mode.
+- **Automatic updates from GitHub**: if there is no local update folder, the app uses
+  `releases/latest/download/updates.json` from the GitHub repository. Every release now ships
+  `updates.json` with the installer SHA-256, so other users get updates without configuring a
+  source.
+- Table column/row grips have a larger grab area (15 px instead of 11 px).
+
 ## 0.2.8 — 2026-12-03
 
 - **Launching the app now always opens a window**: if an earlier copy is still running without a

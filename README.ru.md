@@ -13,8 +13,8 @@
 
 Скачайте последнюю версию в [GitHub Releases](https://github.com/Andante944/Label-Print-Programm/releases/latest).
 
-- **`StickerPrint-Setup-0.2.8.exe`** — установщик для Windows;
-- **`StickerPrint-Portable-0.2.8.exe`** — портативная версия без установки.
+- **`StickerPrint-Setup-0.2.9.exe`** — установщик для Windows;
+- **`StickerPrint-Portable-0.2.9.exe`** — портативная версия без установки.
 
 Установщик:
 
@@ -69,8 +69,8 @@ npm run dist
 
 В папке `dist\` появятся:
 
-- `StickerPrint-Setup-0.2.8.exe` — установщик (ярлык в меню «Пуск»);
-- `StickerPrint-Portable-0.2.8.exe` — портативная версия без установки.
+- `StickerPrint-Setup-0.2.9.exe` — установщик (ярлык в меню «Пуск»);
+- `StickerPrint-Portable-0.2.9.exe` — портативная версия без установки.
 
 Установщик не подписан цифровым сертификатом, поэтому Windows SmartScreen может
 показать предупреждение «Неизвестный издатель» — это нормально для локальной сборки.
@@ -87,13 +87,16 @@ npm run smoke
 
 ## Обновления внутри программы
 
-Нажмите на **номер версии** в шапке (сейчас `v0.2.8`) → откроется окно «Обновления».
+Нажмите на **номер версии** в шапке (сейчас `v0.2.9`) → откроется окно «Обновления».
 
 1. Укажите **источник**: сетевую папку с `updates.json` или прямой URL к `updates.json`.
    Примеры: `\\server\share\StickerPrint\updates.json`, `https://site/stickerprint/updates.json`.
    Если файл лежит в `C:\ProgramData\StickerPrint\updates\updates.json`, в папке `updates`
    рядом с программой или в `%APPDATA%\sticker-print\updates\updates.json`, источник
-   определится автоматически.
+   определится автоматически. Если локальных источников нет, подставляется
+   **GitHub Releases**:
+   `https://github.com/Andante944/Label-Print-Programm/releases/latest/download/updates.json`.
+   Так все опубликованные версии приходят пользователям автоматически, без настройки.
 2. Нажмите **«Проверить»**. Программа сравнит версии и покажет заметки.
 3. Нажмите **«Скачать и установить»** — установщик скачается с проверкой SHA-256,
    приложение закроется, тихо обновится и запустится заново.

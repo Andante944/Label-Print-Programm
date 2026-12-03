@@ -166,20 +166,32 @@
   }
 
   function openNewTemplate() {
-    var selectedPreset = M.LABEL_PRESETS[0].id;
+    var selectedMode = 'thermal';
+    var selectedPreset = '58x40';
     var body = document.createElement('div');
 
-    var presetHtml = M.LABEL_PRESETS.map(function (p) {
-      return '<button type="button" class="preset-card' + (p.id === selectedPreset ? ' is-active' : '') + '" data-preset="' + p.id + '">' +
-        '<strong>' + U.escapeHtml(p.name) + '</strong><span>' + p.widthMm + ' × ' + p.heightMm + ' мм</span></button>';
-    }).join('');
+    function modePresets() {
+      return M.LABEL_PRESETS.filter(function (p) { return (p.mode || 'thermal') === selectedMode; });
+    }
+
+    function presetCards() {
+      return modePresets().map(function (p) {
+        return '<button type="button" class="preset-card' + (p.id === selectedPreset ? ' is-active' : '') + '" data-preset="' + p.id + '">' +
+          '<strong>' + U.escapeHtml(p.name) + '</strong><span>' + p.widthMm + ' × ' + p.heightMm + ' мм</span></button>';
+      }).join('');
+    }
 
     body.innerHTML =
       '<div class="form-grid" style="grid-template-columns:1fr;gap:12px">' +
+      '<div><label class="mini-label" style="font-size:11px">Что печатаем?</label>' +
+      '<div class="preset-grid" style="grid-template-columns:1fr 1fr">' +
+      '<button type="button" class="preset-card is-active" data-new-mode="thermal"><strong>Этикетка в рулоне</strong><span>термопринтер, по одной</span></button>' +
+      '<button type="button" class="preset-card" data-new-mode="sheet"><strong>Лист A4</strong><span>наклейки на листе</span></button>' +
+      '</div></div>' +
       '<div><label class="mini-label" style="font-size:11px">Название</label>' +
       '<input class="input" id="new-template-name" value="' + U.escapeHtml(M.LABEL_PRESETS[0].name) + '" maxlength="80"></div>' +
       '<div><label class="mini-label" style="font-size:11px">Размер</label>' +
-      '<div class="preset-grid">' + presetHtml + '</div></div>' +
+      '<div class="preset-grid" id="new-preset-grid">' + presetCards() + '</div></div>' +
       '<div class="insp-2col">' +
       '<div><label class="mini-label" style="font-size:11px">Ширина, мм</label><input class="input" id="new-template-w" type="number" min="10" max="420" step="0.5" value="58"></div>' +
       '<div><label class="mini-label" style="font-size:11px">Высота, мм</label><input class="input" id="new-template-h" type="number" min="10" max="420" step="0.5" value="40"></div>' +
@@ -190,20 +202,36 @@
     var nameInput = body.querySelector('#new-template-name');
     var wInput = body.querySelector('#new-template-w');
     var hInput = body.querySelector('#new-template-h');
+    var presetGrid = body.querySelector('#new-preset-grid');
     var nameTouched = false;
     nameInput.addEventListener('input', function () { nameTouched = true; });
 
-    body.addEventListener('click', function (event) {
-      var card = U.closest(event.target, '[data-preset]');
-      if (!card) return;
-      body.querySelectorAll('.preset-card').forEach(function (c) { c.classList.remove('is-active'); });
-      card.classList.add('is-active');
-      selectedPreset = card.dataset.preset;
-      var preset = M.LABEL_PRESETS.filter(function (p) { return p.id === selectedPreset; })[0];
+    function usePreset(preset) {
       if (!preset) return;
+      selectedPreset = preset.id;
       wInput.value = preset.widthMm;
       hInput.value = preset.heightMm;
       if (!nameTouched) nameInput.value = preset.name;
+    }
+
+    body.addEventListener('click', function (event) {
+      var modeCard = U.closest(event.target, '[data-new-mode]');
+      if (modeCard) {
+        selectedMode = modeCard.dataset.newMode;
+        body.querySelectorAll('[data-new-mode]').forEach(function (card) {
+          card.classList.toggle('is-active', card === modeCard);
+        });
+        selectedPreset = '';
+        presetGrid.innerHTML = presetCards();
+        usePreset(modePresets()[0]);
+        return;
+      }
+      var card = U.closest(event.target, '[data-preset]');
+      if (!card) return;
+      presetGrid.querySelectorAll('.preset-card').forEach(function (c) { c.classList.remove('is-active'); });
+      card.classList.add('is-active');
+      var preset = M.LABEL_PRESETS.filter(function (p) { return p.id === card.dataset.preset; })[0];
+      usePreset(preset);
     });
 
     ui.modal({
@@ -223,7 +251,8 @@
               name: name || ('Этикетка ' + width + '×' + height),
               widthMm: width,
               heightMm: height,
-              presetId: selectedPreset
+              presetId: selectedPreset,
+              printMode: selectedMode
             });
             store.setTab('design');
             ui.toast('Шаблон «' + t.name + '» создан', 'ok');

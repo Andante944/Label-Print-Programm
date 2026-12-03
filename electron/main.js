@@ -694,6 +694,8 @@ function updateSettingsPath() {
   return path.join(app.getPath('userData'), 'update-settings.json');
 }
 
+const DEFAULT_UPDATE_SOURCE = 'https://github.com/Andante944/Label-Print-Programm/releases/latest/download/updates.json';
+
 function detectDefaultUpdateSource() {
   const candidates = [
     path.join(path.dirname(process.execPath), 'updates', 'updates.json'),
@@ -706,7 +708,7 @@ function detectDefaultUpdateSource() {
       if (fs.existsSync(candidate)) return candidate;
     } catch { /* ignore */ }
   }
-  return '';
+  return DEFAULT_UPDATE_SOURCE;
 }
 
 function loadUpdateSettings() {

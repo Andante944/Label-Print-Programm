@@ -183,6 +183,7 @@
     var t = M.createTemplate(opts || {});
     var preset = M.LABEL_PRESETS.filter(function (p) { return p.id === (opts && opts.presetId); })[0];
     if (preset) t.printMode = preset.mode;
+    if (opts && (opts.printMode === 'sheet' || opts.printMode === 'thermal')) t.printMode = opts.printMode;
     return addTemplate(t);
   }
 

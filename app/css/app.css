@@ -816,8 +816,8 @@ svg { display: block; }
 .table-grip-col {
   top: 0;
   bottom: 0;
-  width: 11px;
-  margin-left: -5.5px;
+  width: 15px;
+  margin-left: -7.5px;
   cursor: col-resize;
 }
 
@@ -826,8 +826,8 @@ svg { display: block; }
 .table-grip-row {
   left: 0;
   right: 0;
-  height: 11px;
-  margin-top: -5.5px;
+  height: 15px;
+  margin-top: -7.5px;
   cursor: row-resize;
 }
 

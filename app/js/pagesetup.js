@@ -175,7 +175,7 @@
       '<canvas class="ps-canvas" id="ps-canvas"></canvas>' +
       '<div class="ps-summary" id="ps-summary"></div>' +
       '<div class="ps-warning" id="ps-warning"></div>' +
-      '<div class="ps-legend">Пунктир — граница полей листа. Голубые ячейки — этикетки.</div>' +
+      '<div class="ps-legend" id="ps-legend">Пунктир — граница полей листа. Голубые ячейки — этикетки.</div>' +
       '</div>';
   }
 
@@ -200,7 +200,15 @@
     if (labelPreset) labelPreset.value = labelPresetFor(draft.widthMm, draft.heightMm);
     var method = body.querySelector('[data-ps="printMethod"]');
     if (method) method.value = draft.printMethod || 'direct';
+    var layout = body.querySelector('.ps-layout') || body;
+    layout.dataset.mode = draft.printMode;
     body.dataset.mode = draft.printMode;
+    var legend = body.querySelector('#ps-legend');
+    if (legend) {
+      legend.textContent = draft.printMode === 'sheet'
+        ? 'Пунктир — граница полей листа. Голубые ячейки — этикетки.'
+        : 'Голубые ячейки — этикетки. Пунктир — граница страницы.';
+    }
   }
 
   function renderPreview() {

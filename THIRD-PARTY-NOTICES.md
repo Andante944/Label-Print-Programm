@@ -60,3 +60,9 @@ SOFTWARE.
 
 MIT License. Полный текст лицензии поставляется вместе с Electron в файле
 `LICENSE.electron.txt` и `LICENSES.chromium.html` в папке установки.
+
+## SheetJS (xlsx)
+
+https://sheetjs.com/
+
+Apache License 2.0. Full license text: app/vendor/xlsx.LICENSE

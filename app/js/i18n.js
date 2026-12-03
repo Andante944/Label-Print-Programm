@@ -747,7 +747,28 @@
     ', колонок:': ', columns:',
     '. Сопоставление — по названию поля или его коду (например, «Цена» или «price»).': '. Matching is by field name or code (for example, “Цена” or “price”).',
     'В драйвере принтера задан формат': 'The printer driver has format',
-    ' и поля 0.': ' and 0 margins.'
+    ' и поля 0.': ' and 0 margins.',
+    'Выбрать файл…': 'Choose file…',
+    'Excel (.xlsx, .xls) или CSV. Файл можно перетащить в это окно.': 'Excel (.xlsx, .xls) or CSV. You can drag the file into this window.',
+    'Перетащите сюда файл Excel/CSV': 'Drop an Excel/CSV file here',
+    'или вставьте CSV в поле ниже': 'or paste CSV into the field below',
+    'Лист': 'Sheet',
+    'Первая строка — заголовки': 'First row contains headers',
+    'Добавить к текущим строкам': 'Append to current rows',
+    'Сопоставьте колонки файла с полями этикетки': 'Match the file columns to label fields',
+    'Колонка в файле': 'File column',
+    'Образец': 'Sample',
+    'Печатать как': 'Print as',
+    '— не печатать —': '— do not print —',
+    'Импорт из Excel / CSV': 'Import from Excel / CSV',
+    'Импорт': 'Import',
+    'Импортировать': 'Import',
+    'Нет строк для импорта': 'There are no rows to import',
+    'Сопоставьте хотя бы одну колонку с полем этикетки': 'Match at least one column to a label field',
+    'Библиотека Excel не загружена': 'The Excel library is not loaded',
+    'Не удалось прочитать файл': 'Could not read the file',
+    'Не удалось распознать CSV': 'Could not parse the CSV',
+    'Вставьте CSV с данными': 'Paste CSV data'
   };
 
   /* Explicit patterns for composite dynamic strings (RU source → EN). */

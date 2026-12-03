@@ -42,7 +42,7 @@
       });
     });
 
-    document.getElementById('btn-import-csv').addEventListener('click', openCsvImport);
+    document.getElementById('btn-import-csv').addEventListener('click', openImportWizard);
     document.getElementById('btn-export-csv').addEventListener('click', exportCsv);
 
     counterInput.addEventListener('input', function () {
@@ -340,9 +340,338 @@
     });
   }
 
+  function openImportWizard() {
+    var t = store.active();
+    if (!t) return;
+
+    var state = {
+      workbook: null,
+      sheetNames: [],
+      sheetName: '',
+      sourceName: '',
+      grid: [],
+      headers: [],
+      rows: [],
+      mapping: [],
+      headerRow: true,
+      append: false
+    };
+
+    var body = document.createElement('div');
+    body.className = 'imp-body';
+    body.innerHTML =
+      '<div class="imp-tools">' +
+      '<button type="button" class="btn btn-soft" id="imp-pick">Выбрать файл…</button>' +
+      '<span class="hint" style="margin:0">Excel (.xlsx, .xls) или CSV. Файл можно перетащить в это окно.</span>' +
+      '</div>' +
+      '<div class="imp-drop" id="imp-drop">Перетащите сюда файл Excel/CSV<span>или вставьте CSV в поле ниже</span></div>' +
+      '<textarea class="textarea csv-area imp-text" id="imp-text" data-i18n-skip placeholder="Название;Артикул;Цена\nКофе зерновой;7640164123456;249"></textarea>' +
+      '<div class="imp-sheetbar" id="imp-sheetbar" hidden>' +
+      '<label class="imp-inline">Лист <select class="select" id="imp-sheet"></select></label>' +
+      '<label class="check"><input type="checkbox" id="imp-header" checked><span>Первая строка — заголовки</span></label>' +
+      '<label class="check"><input type="checkbox" id="imp-append"><span>Добавить к текущим строкам</span></label>' +
+      '</div>' +
+      '<div id="imp-map" class="imp-map"></div>' +
+      '<div class="imp-preview" id="imp-preview" hidden>' +
+      '<div class="imp-table" id="imp-table"></div>' +
+      '<div class="imp-label" id="imp-label"></div>' +
+      '</div>' +
+      '<div class="hint" id="imp-status"></div>';
+
+    var textArea = body.querySelector('#imp-text');
+    var drop = body.querySelector('#imp-drop');
+    var sheetbar = body.querySelector('#imp-sheetbar');
+    var sheetSelect = body.querySelector('#imp-sheet');
+    var headerCheck = body.querySelector('#imp-header');
+    var appendCheck = body.querySelector('#imp-append');
+    var mapHost = body.querySelector('#imp-map');
+    var previewWrap = body.querySelector('#imp-preview');
+    var tableHost = body.querySelector('#imp-table');
+    var labelHost = body.querySelector('#imp-label');
+    var statusEl = body.querySelector('#imp-status');
+
+    function setStatus(text, error) {
+      statusEl.textContent = text || '';
+      statusEl.style.color = error ? '#b23a2c' : '';
+    }
+
+    function csvToGrid(text) {
+      var parsed = U.parseCsv(text);
+      if (!parsed.headers.length) return [];
+      return [parsed.headers].concat(parsed.rows);
+    }
+
+    function derive() {
+      var grid = (state.grid || []).filter(function (row) {
+        return row && row.some(function (cell) { return String(cell == null ? '' : cell).trim() !== ''; });
+      });
+      state.grid = grid;
+      if (!grid.length) {
+        state.headers = [];
+        state.rows = [];
+        return;
+      }
+      var width = 0;
+      grid.forEach(function (row) { width = Math.max(width, row.length); });
+      if (state.headerRow) {
+        state.headers = [];
+        for (var i = 0; i < width; i++) {
+          var value = grid[0][i] == null ? '' : String(grid[0][i]).trim();
+          state.headers.push(value || ('Колонка ' + (i + 1)));
+        }
+        state.rows = grid.slice(1);
+      } else {
+        state.headers = [];
+        for (var j = 0; j < width; j++) state.headers.push('Колонка ' + (j + 1));
+        state.rows = grid.slice();
+      }
+      state.rows = state.rows.map(function (row) {
+        var out = [];
+        for (var k = 0; k < width; k++) out.push(row[k] == null ? '' : String(row[k]));
+        return out;
+      });
+    }
+
+    function autoMap() {
+      var auto = mapHeaders(state.headers, t);
+      state.mapping = state.headers.map(function (header, index) { return auto[index] || ''; });
+    }
+
+    function fieldOptions(selected) {
+      var html = '<option value="">— не печатать —</option>';
+      t.fields.forEach(function (field) {
+        html += '<option value="' + esc(field.key) + '"' + (selected === field.key ? ' selected' : '') + '>' + esc(field.label) + '</option>';
+      });
+      html += '<option value="__copies"' + (selected === '__copies' ? ' selected' : '') + '>Копии</option>';
+      return html;
+    }
+
+    function mappedValues(row) {
+      var values = {};
+      state.headers.forEach(function (header, index) {
+        var target = state.mapping[index];
+        if (!target || target === '__copies') return;
+        values[target] = row[index] == null ? '' : String(row[index]).trim();
+      });
+      return values;
+    }
+
+    function renderMap() {
+      if (!state.headers.length) {
+        mapHost.innerHTML = '';
+        previewWrap.hidden = true;
+        return;
+      }
+      var html = '<div class="imp-map-title">Сопоставьте колонки файла с полями этикетки</div>' +
+        '<table class="imp-map-table"><thead><tr><th>Колонка в файле</th><th>Образец</th><th>Печатать как</th></tr></thead><tbody>';
+      state.headers.forEach(function (header, index) {
+        var sample = state.rows.slice(0, 2).map(function (row) { return row[index]; }).filter(function (v) { return v; }).join(' · ');
+        html += '<tr><td><b>' + esc(header) + '</b></td><td class="imp-sample">' + esc(sample) + '</td>' +
+          '<td><select class="select" data-imp-col="' + index + '">' + fieldOptions(state.mapping[index]) + '</select></td></tr>';
+      });
+      html += '</tbody></table>';
+      mapHost.innerHTML = html;
+      previewWrap.hidden = false;
+    }
+
+    function renderPreview() {
+      var rows = state.rows.slice(0, 6);
+      var fieldLabels = {};
+      t.fields.forEach(function (field) { fieldLabels[field.key] = field.label; });
+      var mappedCols = [];
+      var html = '<table class="imp-preview-table"><thead><tr><th>#</th>';
+      state.headers.forEach(function (header, index) {
+        if (!state.mapping[index]) return;
+        mappedCols.push(index);
+        html += '<th>' + esc(state.mapping[index] === '__copies' ? 'Копии' : (fieldLabels[state.mapping[index]] || state.mapping[index])) + '</th>';
+      });
+      html += '</tr></thead><tbody>';
+      rows.forEach(function (row, index) {
+        html += '<tr><td class="imp-row-num">' + (index + 1) + '</td>';
+        mappedCols.forEach(function (col) { html += '<td>' + esc(row[col]) + '</td>'; });
+        html += '</tr>';
+      });
+      html += '</tbody></table>';
+      tableHost.innerHTML = html;
+
+      labelHost.innerHTML = '';
+      if (state.rows.length) {
+        try {
+          var values = M.buildValues(t, mappedValues(state.rows[0]), t.counter.start);
+          var scale = Math.min(2.2, 240 / (t.widthMm * U.PX_PER_MM));
+          var wrap = document.createElement('div');
+          wrap.className = 'imp-label-box';
+          wrap.appendChild(SP.render.labelNode(t, values, { mode: 'screen', scale: scale }));
+          labelHost.appendChild(wrap);
+        } catch (err) { /* ignore */ }
+      }
+
+      var mappedCount = state.mapping.filter(function (m) { return m; }).length;
+      setStatus('Колонок: ' + state.headers.length + ' · строк: ' + state.rows.length + ' · сопоставлено: ' + mappedCount);
+    }
+
+    function renderAll() {
+      renderMap();
+      if (state.headers.length) {
+        renderPreview();
+        setStatus((state.sourceName ? state.sourceName + ' · ' : '') + 'строк: ' + state.rows.length);
+      }
+    }
+
+    function loadGrid(grid, label) {
+      state.grid = Array.isArray(grid) ? grid : [];
+      state.sourceName = label || '';
+      derive();
+      autoMap();
+      renderAll();
+    }
+
+    function loadSheet(name) {
+      if (!state.workbook) return;
+      state.sheetName = name;
+      try {
+        var grid = XLSX.utils.sheet_to_json(state.workbook.Sheets[name], { header: 1, raw: false, defval: '' });
+        loadGrid(grid, (state.sourceName.split(' · ')[0] || 'Excel') + ' · лист «' + name + '»');
+      } catch (err) {
+        setStatus('Не удалось прочитать лист: ' + err.message, true);
+      }
+    }
+
+    function readWorkbook(buffer, name) {
+      if (typeof XLSX === 'undefined') {
+        setStatus('Библиотека Excel не загружена', true);
+        return;
+      }
+      try {
+        var wb = XLSX.read(new Uint8Array(buffer), { type: 'array' });
+        state.workbook = wb;
+        state.sheetNames = wb.SheetNames || [];
+        state.sourceName = name || 'Excel';
+        sheetbar.hidden = false;
+        sheetSelect.innerHTML = state.sheetNames.map(function (sheet) {
+          return '<option value="' + esc(sheet) + '">' + esc(sheet) + '</option>';
+        }).join('');
+        if (state.sheetNames.length) loadSheet(state.sheetNames[0]);
+      } catch (err) {
+        setStatus('Не удалось прочитать Excel: ' + err.message, true);
+      }
+    }
+
+    function handleFile(file) {
+      if (!file) return;
+      var name = file.name || '';
+      if (/\.(xlsx|xls)$/i.test(name)) {
+        var reader = new FileReader();
+        reader.onload = function () { readWorkbook(reader.result, name); };
+        reader.onerror = function () { setStatus('Не удалось прочитать файл', true); };
+        reader.readAsArrayBuffer(file);
+      } else {
+        U.readTextFile(file, function (text) {
+          textArea.value = text;
+          var grid = csvToGrid(text);
+          if (!grid.length) { setStatus('Не удалось распознать CSV', true); return; }
+          loadGrid(grid, name);
+        });
+      }
+    }
+
+    var pick = body.querySelector('#imp-pick');
+    pick.addEventListener('click', function () {
+      var input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.xlsx,.xls,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      input.addEventListener('change', function () {
+        var file = input.files && input.files[0];
+        if (file) handleFile(file);
+      });
+      input.click();
+    });
+
+    drop.addEventListener('dragover', function (event) {
+      event.preventDefault();
+      drop.classList.add('is-over');
+    });
+    drop.addEventListener('dragleave', function () { drop.classList.remove('is-over'); });
+    drop.addEventListener('drop', function (event) {
+      event.preventDefault();
+      drop.classList.remove('is-over');
+      var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+      handleFile(file);
+    });
+
+    var debounced = U.debounce(function () {
+      var grid = csvToGrid(textArea.value);
+      if (!grid.length) { setStatus('Вставьте CSV с данными', true); return; }
+      loadGrid(grid, 'CSV');
+    }, 250);
+    textArea.addEventListener('input', debounced);
+
+    headerCheck.addEventListener('change', function () {
+      state.headerRow = headerCheck.checked;
+      derive();
+      autoMap();
+      renderAll();
+    });
+    appendCheck.addEventListener('change', function () {
+      state.append = appendCheck.checked;
+    });
+    sheetSelect.addEventListener('change', function () { loadSheet(sheetSelect.value); });
+
+    mapHost.addEventListener('change', function (event) {
+      var select = U.closest(event.target, '[data-imp-col]');
+      if (!select) return;
+      state.mapping[Number(select.dataset.impCol)] = select.value;
+      renderPreview();
+    });
+
+    ui.modal({
+      title: 'Импорт из Excel / CSV',
+      body: body,
+      width: 'wide',
+      actions: [
+        { label: 'Отмена' },
+        {
+          label: 'Импортировать',
+          kind: 'primary',
+          onClick: function (close) {
+            if (!state.rows.length) {
+              setStatus('Нет строк для импорта', true);
+              return false;
+            }
+            var mapped = state.mapping.some(function (target) { return target; });
+            if (!mapped) {
+              setStatus('Сопоставьте хотя бы одну колонку с полем этикетки', true);
+              return false;
+            }
+            var rows = state.rows.map(function (row) {
+              var values = {};
+              var copies = 1;
+              state.headers.forEach(function (header, index) {
+                var target = state.mapping[index];
+                if (!target) return;
+                var cell = row[index] == null ? '' : String(row[index]).trim();
+                if (target === '__copies') copies = U.clamp(Math.round(U.number(cell, 1)), 0, 2000);
+                else values[target] = cell;
+              });
+              return { id: U.uid('row'), values: values, copies: copies };
+            });
+            store.setRows(state.append ? store.getRows().concat(rows) : rows);
+            if (SP.print) SP.print.schedulePreview();
+            ui.toast('Импортировано строк: ' + rows.length, 'ok');
+          }
+        }
+      ]
+    });
+  }
+
   function mapHeaders(headers, template) {
     var map = {};
     var copiesNames = ['copies', 'copy', 'копии', 'копий', 'количество', 'кол-во', 'qty', 'quantity', 'шт'];
+    var aliases = {
+      name: ['название', 'наименование', 'товар', 'name', 'title', 'product'],
+      sku: ['артикул', 'штрихкод', 'штрих-код', 'код', 'sku', 'barcode', 'code'],
+      price: ['цена', 'стоимость', 'price', 'cost']
+    };
     headers.forEach(function (header, index) {
       var normalized = String(header || '').trim().toLowerCase().replace(/\s+/g, ' ');
       if (!normalized) return;
@@ -352,7 +681,14 @@
       }
       var byKey = template.fields.filter(function (f) { return f.key.toLowerCase() === normalized; })[0];
       var byLabel = template.fields.filter(function (f) { return f.label.toLowerCase() === normalized; })[0];
-      var field = byKey || byLabel;
+      var byAlias = template.fields.filter(function (f) {
+        return (aliases[f.key] || []).indexOf(normalized) >= 0;
+      })[0];
+      var byLabelStart = template.fields.filter(function (f) {
+        var short = f.label.toLowerCase().replace(/\s*[\/,(].*$/, '').trim();
+        return short && short === normalized;
+      })[0];
+      var field = byKey || byLabel || byAlias || byLabelStart;
       if (field) map[index] = field.key;
     });
     return map;

@@ -2089,6 +2089,67 @@ body.is-file-drag .drop-overlay { display: grid; }
 .csv-map .map-tag.ok { background: #e7f6ef; color: #117a56; }
 .csv-map .map-tag.no { background: #fdecea; color: #a93226; }
 
+/* Excel / CSV import wizard */
+.imp-body { display: flex; flex-direction: column; gap: 10px; }
+.imp-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.imp-drop {
+  border: 1.5px dashed #cdd5e0;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #6a7382;
+  font-size: 12px;
+  text-align: center;
+  padding: 14px 10px;
+  line-height: 1.35;
+  transition: border-color .15s, background .15s;
+}
+.imp-drop span { display: block; font-size: 10.5px; color: #9aa3b0; margin-top: 2px; }
+.imp-drop.is-over { border-color: var(--accent); background: #eef4ff; }
+
+.imp-text { min-height: 90px; }
+
+.imp-sheetbar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.imp-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #6a7382; }
+.imp-inline .select { width: auto; min-width: 140px; }
+
+.imp-map-title { font-size: 11px; font-weight: 700; color: #7b8492; letter-spacing: .5px; text-transform: uppercase; margin-bottom: 6px; }
+
+.imp-map-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.imp-map-table th {
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #7b8492;
+  padding: 4px 6px;
+  border-bottom: 1px solid #e7ebf1;
+}
+.imp-map-table td { padding: 5px 6px; border-bottom: 1px solid #f0f3f7; vertical-align: middle; }
+.imp-map-table .imp-sample { color: #8b93a3; font-size: 11px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-map-table .select { width: 100%; max-width: 260px; }
+
+.imp-preview { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; align-items: start; }
+.imp-table { max-height: 230px; overflow: auto; border: 1px solid #e5e9ef; border-radius: 7px; }
+.imp-preview-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.imp-preview-table th, .imp-preview-table td { padding: 4px 7px; border-bottom: 1px solid #eff2f6; text-align: left; white-space: nowrap; }
+.imp-preview-table th { background: #f7f9fb; color: #6a7382; font-weight: 600; position: sticky; top: 0; }
+.imp-row-num { color: #9aa3b0; width: 28px; }
+
+.imp-label {
+  border: 1px solid #e5e9ef;
+  border-radius: 7px;
+  background: #f5f6f8;
+  padding: 10px;
+  display: flex;
+  justify-content: center;
+  min-height: 120px;
+}
+.imp-label-box { transform-origin: top center; }
+
+@media (max-width: 900px) {
+  .imp-preview { grid-template-columns: 1fr; }
+}
+
 /* Scrollbars */
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }

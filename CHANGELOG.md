@@ -2,6 +2,18 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.3.0 — 2026-12-03
+
+- **Excel and CSV import wizard** (button **Import** on Data & print):
+  - `.xlsx`, `.xls`, `.csv` files — choose or drag into the dialog, or paste CSV text;
+  - sheet selection for Excel workbooks, header-row toggle, append or replace;
+  - interactive mapping of every file column to a label field, **Copies**, or skip;
+  - automatic matching by field name and common aliases (Название / Name, Артикул / SKU,
+    Цена / Price, Копии / Copies);
+  - preview of the first rows plus a live label preview;
+  - one row = one label.
+- Added the SheetJS library (Apache-2.0) for reading Excel files offline.
+
 ## 0.2.19 — 2026-12-03
 
 - **Digit spacing control**: next to the X/Y offsets the barcode inspector now has a

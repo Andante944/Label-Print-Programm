@@ -26,6 +26,8 @@ account or internet connection is required.
 - **Rich text:** bold, italic, underline and colour for individual words inside one text block.
 - **Data fields** with formatting: text, number, price, date. Insert `{{name}}`, `{{price}}`,
   `{{date}}`, `{{counter}}`, `{{serial}}` into text, barcodes and table cells.
+- **Excel and CSV import** with sheet selection, header row, interactive column mapping to label
+  fields, live label preview and append/replace.
 - **Serial barcodes:** step through a number range (e.g. 20 → 11 descending), with copies
   per value; the job can be repeated as a whole.
 - **Print copies:** job-level copy count (up to 2000) plus per-row copies.
@@ -52,8 +54,8 @@ account or internet connection is required.
 Download the latest installer from
 [GitHub Releases](https://github.com/Andante944/label-print-programm/releases/latest).
 
-- **`StickerPrint-Setup-0.2.19.exe`** — Windows installer.
-- **`StickerPrint-Portable-0.2.19.exe`** — portable build, no installation.
+- **`StickerPrint-Setup-0.3.0.exe`** — Windows installer.
+- **`StickerPrint-Portable-0.3.0.exe`** — portable build, no installation.
 
 The installer:
 
@@ -74,7 +76,21 @@ The installer:
 5. Select the printer, the print mode and click **Print**.
 6. Use **Print check** under the printer list to verify the page size and print one test label.
 
-Click the version badge in the title bar to check for updates.
+Click the version badge in the title bar to open updates.
+
+## Excel and CSV import
+
+On **Data & print** click **Import**:
+
+- choose or drag an `.xlsx`, `.xls` or `.csv` file, or paste CSV text;
+- pick the sheet and whether the first row contains headers;
+- match every file column to a label field, **Copies**, or skip it;
+- the preview shows the first rows and a live label preview;
+- choose whether to replace the current rows or append to them.
+
+Columns are matched automatically by field name and common aliases (Название / Name,
+Артикул / SKU, Цена / Price, Копии / Copies), and you can change any match manually.
+One row = one label.
 
 ## Page setup
 
@@ -251,8 +267,8 @@ npm run dist
 
 Output:
 
-- `dist\StickerPrint-Setup-0.2.19.exe`
-- `dist\StickerPrint-Portable-0.2.19.exe`
+- `dist\StickerPrint-Setup-0.3.0.exe`
+- `dist\StickerPrint-Portable-0.3.0.exe`
 
 Prepare an update folder:
 
@@ -276,7 +292,7 @@ to `smoke\`.
 ```
 electron/      main process, silent printing, PDF, storage, updates
 app/           renderer: UI, designer, inspector, data, print, i18n
-  vendor/      JsBarcode, qrcode-generator (MIT)
+  vendor/      JsBarcode, qrcode-generator (MIT), SheetJS xlsx (Apache-2.0)
 build/         application icons
 scripts/       check, update manifest generator
 ```
@@ -295,6 +311,7 @@ scripts/       check, update manifest generator
 
 - [JsBarcode](https://github.com/lindell/JsBarcode) — MIT
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) — MIT
+- [SheetJS (xlsx)](https://sheetjs.com/) — Apache-2.0
 - Electron — MIT
 
 See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

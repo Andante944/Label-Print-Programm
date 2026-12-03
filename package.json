@@ -1,6 +1,6 @@
 {
   "name": "sticker-print",
-  "version": "0.2.19",
+  "version": "0.3.0",
   "description": "StickerPrint — label and sticker designer with direct thermal, thermal transfer and A4 printing (simplified BarTender alternative)",
   "main": "electron/main.js",
   "author": "Etichete",
@@ -30,7 +30,8 @@
     "electron": "^38.0.0",
     "electron-builder": "^26.0.0",
     "jsbarcode": "^3.12.1",
-    "qrcode-generator": "^1.4.4"
+    "qrcode-generator": "^1.4.4",
+    "xlsx": "^0.18.5"
   },
   "build": {
     "appId": "eu.etichete.stickerprint",

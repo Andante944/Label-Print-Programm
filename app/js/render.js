@@ -171,7 +171,7 @@
 
     if (el.showText) {
       var caption = document.createElement('div');
-      caption.textContent = value;
+      caption.textContent = M.barcodeText(el.symbology, value);
       caption.style.flex = '0 0 auto';
       caption.style.fontSize = units.font(el.textSizePt || 6);
       caption.style.fontFamily = 'Arial, sans-serif';

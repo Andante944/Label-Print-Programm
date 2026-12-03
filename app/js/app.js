@@ -371,7 +371,10 @@
       var eanOk = false;
       try {
         var eanSvg = SP.render.barcodeSvg('460123456789', 'EAN13');
-        eanOk = !!eanSvg && eanSvg.querySelectorAll('rect').length > 10;
+        var eanText = M.barcodeText('EAN13', '460123456789');
+        var upcText = M.barcodeText('UPC', '12345678901');
+        eanOk = !!eanSvg && eanSvg.querySelectorAll('rect').length > 10 &&
+          eanText === '4 601234 567893' && upcText === '1 23456 78901 2';
       } catch (eanErr) {
         eanOk = false;
       }

@@ -687,6 +687,32 @@
     return { key: key, label: label || 'Новое поле', format: 'text', decimals: 0, suffix: '', defaultValue: '' };
   }
 
+  function eanCheckDigit(body) {
+    var sum = 0;
+    for (var i = 0; i < body.length; i++) {
+      var digit = Number(body[body.length - 1 - i]);
+      sum += digit * (i % 2 === 0 ? 3 : 1);
+    }
+    return (10 - (sum % 10)) % 10;
+  }
+
+  function barcodeText(symbology, value) {
+    var raw = String(value == null ? '' : value).trim();
+    var digits = raw.replace(/\D/g, '');
+    if (symbology === 'EAN13') {
+      if (digits.length === 12) digits += eanCheckDigit(digits);
+      if (digits.length === 13) {
+        return digits.slice(0, 1) + ' ' + digits.slice(1, 7) + ' ' + digits.slice(7);
+      }
+    } else if (symbology === 'UPC') {
+      if (digits.length === 11) digits += eanCheckDigit(digits);
+      if (digits.length === 12) {
+        return digits.slice(0, 1) + ' ' + digits.slice(1, 6) + ' ' + digits.slice(6, 11) + ' ' + digits.slice(11);
+      }
+    }
+    return raw;
+  }
+
   SP.model = {
     LABEL_PRESETS: LABEL_PRESETS,
     FONTS: FONTS,
@@ -706,6 +732,7 @@
     buildLabels: buildLabels,
     serialValues: serialValues,
     formatSerialValue: formatSerialValue,
+    barcodeText: barcodeText,
     sampleValues: sampleValues,
     formatField: formatField,
     formatCounter: formatCounter,

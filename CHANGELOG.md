@@ -2,6 +2,13 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.2.7 — 2026-12-03
+
+- **EAN-13 and UPC-A numbers are now grouped with spaces** in the human-readable text under
+  the barcode: `4 843503 000179` instead of `4843503000179`. The check digit is added
+  automatically when 12 (EAN-13) or 11 (UPC-A) digits are entered.
+- The same grouped text is used on screen, in the print preview and on the printed label.
+
 ## 0.2.6 — 2026-12-03
 
 - **Table line editing**: drag the inner vertical lines on the canvas to change column widths

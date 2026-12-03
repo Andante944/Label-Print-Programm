@@ -2,6 +2,12 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.2.18 — 2026-12-03
+
+- **Barcode text size is editable again**: EAN-13 / UPC-A digits no longer auto-scale to the
+  full width, so changing "Text size" (pt) changes the digits immediately. The groups stay under
+  the halves and the first digit stays outside the bars.
+
 ## 0.2.17 — 2026-12-03
 
 - **EAN-13 / UPC-A digits follow the standard layout again**: the first digit is printed outside

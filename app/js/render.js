@@ -150,10 +150,9 @@
     var value = M.resolve(el.value, values);
     var isEan = el.symbology === 'EAN13' || el.symbology === 'UPC';
     var eanText = isEan ? M.barcodeText(el.symbology, value) : '';
-    var eanNaturalEm = 0;
-    for (var ech = 0; ech < eanText.length; ech++) eanNaturalEm += eanText.charAt(ech) === ' ' ? 0.28 : 0.6;
-    var eanAvailableMm = Math.max(5, el.w * 0.84);
-    var eanFontMm = eanNaturalEm ? Math.min(eanAvailableMm / eanNaturalEm, 12) : 0;
+    var textMm = (el.textSizePt || 6) * 25.4 / 72;
+    var maxFitMm = (el.w * 0.42) / (6 * 0.6);
+    var eanFontMm = Math.min(textMm, maxFitMm);
     var eanFontPt = U.clamp(eanFontMm * 72 / 25.4, 3, 40);
     var band = isEan ? U.clamp(eanFontMm / Math.max(1, el.h), 0.14, 0.35) : 0;
     var offsetX = units.len(el.textOffsetXMm || 0);

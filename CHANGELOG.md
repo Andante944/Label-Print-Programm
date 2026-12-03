@@ -2,6 +2,13 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.2.14 — 2026-12-03
+
+- **EAN-13 / UPC-A digits are evenly spaced**: a space between every digit, all gaps the same,
+  across the whole number (no extra grouping gap in the middle).
+- **Generate EAN-13 button** in the barcode inspector: creates a random valid number with the
+  correct check digit and switches the barcode to EAN-13.
+
 ## 0.2.13 — 2026-12-03
 
 - **Barcode digits can be moved separately**: the barcode inspector now has "Digits offset X"

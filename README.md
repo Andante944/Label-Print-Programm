@@ -19,7 +19,9 @@ account or internet connection is required.
 - **Elements:** text, barcode (Code 128, EAN-13, Code 39, UPC-A), QR code,
   image/logo, rectangle, ellipse, line and **table**.
 - **Barcode digits offset:** move the number under/inside a barcode left/right and up/down
-  with two millimetre values in the inspector.
+  with two millimetre values in the inspector. EAN-13/UPC-A digits are printed evenly spaced,
+  with one space between every digit, and a **Generate EAN-13** button creates a random valid
+  number with the correct check digit.
 - **Rich text:** bold, italic, underline and colour for individual words inside one text block.
 - **Data fields** with formatting: text, number, price, date. Insert `{{name}}`, `{{price}}`,
   `{{date}}`, `{{counter}}`, `{{serial}}` into text, barcodes and table cells.
@@ -49,8 +51,8 @@ account or internet connection is required.
 Download the latest installer from
 [GitHub Releases](https://github.com/Andante944/label-print-programm/releases/latest).
 
-- **`StickerPrint-Setup-0.2.13.exe`** — Windows installer.
-- **`StickerPrint-Portable-0.2.13.exe`** — portable build, no installation.
+- **`StickerPrint-Setup-0.2.14.exe`** — Windows installer.
+- **`StickerPrint-Portable-0.2.14.exe`** — portable build, no installation.
 
 The installer:
 
@@ -243,8 +245,8 @@ npm run dist
 
 Output:
 
-- `dist\StickerPrint-Setup-0.2.13.exe`
-- `dist\StickerPrint-Portable-0.2.13.exe`
+- `dist\StickerPrint-Setup-0.2.14.exe`
+- `dist\StickerPrint-Portable-0.2.14.exe`
 
 Prepare an update folder:
 

@@ -167,6 +167,7 @@
       svg.querySelectorAll('rect, path').forEach(function (shape) {
         if (shape.getAttribute('fill') !== 'transparent') shape.setAttribute('fill', el.lineColor || '#000000');
       });
+      if (isEan) svg.style.height = ((1 - band) * 100) + '%';
       host.appendChild(svg);
     } catch (err) {
       var placeholder = document.createElement('div');
@@ -200,23 +201,24 @@
       digits.style.pointerEvents = 'none';
       digits.style.transform = 'translate(' + offsetX + ', ' + offsetY + ')';
       var bandLen = units.len(band * el.h);
-      var parts = M.barcodeText(el.symbology, value).split(' ').filter(function (part) { return part; });
-      var spots = el.symbology === 'UPC' ? [4, 28.3, 69.9, 96] : [4, 29.2, 70.8];
-      var fontPt = Math.min(el.textSizePt || 6, band * el.h * 0.78 * 72 / 25.4);
-      parts.forEach(function (part, index) {
-        var span = document.createElement('span');
-        span.textContent = part;
-        span.style.position = 'absolute';
-        span.style.left = (spots[index] == null ? 50 : spots[index]) + '%';
-        span.style.top = '0';
-        span.style.transform = 'translateX(-50%)';
-        span.style.fontFamily = 'Arial, sans-serif';
-        span.style.fontSize = units.font(fontPt);
-        span.style.lineHeight = bandLen;
-        span.style.color = el.lineColor || '#000000';
-        span.style.whiteSpace = 'nowrap';
-        digits.appendChild(span);
-      });
+      var rawDigits = M.barcodeText(el.symbology, value).replace(/\s+/g, '');
+      var shown = rawDigits.split('').join(' ');
+      var emFactor = rawDigits.length * 0.556 + Math.max(0, rawDigits.length - 1) * 0.28;
+      var availableMm = Math.max(5, el.w * 0.92);
+      var maxByWidth = (availableMm / Math.max(1, emFactor)) * 72 / 25.4;
+      var fontPt = Math.min(el.textSizePt || 6, band * el.h * 0.9 * 72 / 25.4, maxByWidth);
+      var span = document.createElement('span');
+      span.textContent = shown;
+      span.style.position = 'absolute';
+      span.style.left = '50%';
+      span.style.top = '0';
+      span.style.transform = 'translateX(-50%)';
+      span.style.fontFamily = 'Arial, sans-serif';
+      span.style.fontSize = units.font(fontPt);
+      span.style.lineHeight = bandLen;
+      span.style.color = el.lineColor || '#000000';
+      span.style.whiteSpace = 'nowrap';
+      digits.appendChild(span);
       host.appendChild(digits);
     } else if (el.showText) {
       var caption = document.createElement('div');

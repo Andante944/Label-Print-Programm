@@ -333,6 +333,9 @@
     return section('Штрихкод',
       '<div class="insp-row stack"><label>Значение</label><input class="input js-primary" data-scope="element" data-prop="value" value="' + esc(el.value) + '" spellcheck="false" placeholder="{{sku}}"></div>' +
       '<div class="insp-row"><label>Формат</label><select class="select" data-scope="element" data-prop="symbology">' + options(formats, el.symbology) + '</select></div>' +
+      '<div class="insp-actions" style="margin-bottom:7px">' +
+      '<button type="button" class="btn btn-soft" data-action="gen-ean">' + esc(SP.i18n.t('barcode.generateEan')) + '</button>' +
+      '</div>' +
       status +
       '<div class="insp-row"><label>Подпись</label><label class="check"><input type="checkbox" data-scope="element" data-prop="showText"' + (el.showText ? ' checked' : '') + '><span>Показывать текст</span></label></div>' +
       '<div class="insp-row"><label>Размер текст</label><div class="unit-input"><input class="input" type="number" step="0.5" min="3" max="40" value="' + esc(el.textSizePt) + '" data-scope="element" data-prop="textSizePt" data-type="number"><span class="unit">pt</span></div></div>' +
@@ -694,6 +697,16 @@
       case 'edit-table':
         if (el && el.type === 'table') openTableEditor(el);
         break;
+      case 'gen-ean': {
+        if (!el || el.type !== 'barcode') break;
+        var body = '';
+        for (var gi = 0; gi < 12; gi++) body += String(Math.floor(Math.random() * 10));
+        var full = M.barcodeText('EAN13', body).replace(/\s+/g, '');
+        store.updateElement(el.id, { symbology: 'EAN13', value: full });
+        render();
+        ui.toast(SP.i18n.t('barcode.generated', { value: full }), 'ok');
+        break;
+      }
       case 'even-table':
         if (el && el.type === 'table') {
           store.updateElement(el.id, {

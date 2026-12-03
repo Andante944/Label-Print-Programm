@@ -10,29 +10,25 @@
   var progressEl = null;
   var statusEl = null;
   var checked = null;
+  var pendingInfo = null;
 
   function init() {
     var badge = document.getElementById('version-badge');
     if (badge) {
       badge.title = 'Проверить обновления';
-      badge.addEventListener('click', function () { open(); });
+      badge.addEventListener('click', function () { open(pendingInfo || undefined); });
     }
     if (window.desktop && window.desktop.onUpdateProgress) {
       window.desktop.onUpdateProgress(onProgress);
     }
     if (window.desktop && window.desktop.onUpdateAvailable) {
       window.desktop.onUpdateAvailable(function (info) {
-        if (modalOpen) return;
-        var pill = document.getElementById('update-pill');
-        if (pill) {
-          pill.hidden = false;
-          pill.textContent = SP.i18n.t('updates.update') + ' ' + info.latest;
-          pill.onclick = function () { updateNow(info); };
+        pendingInfo = info;
+        var badge = document.getElementById('version-badge');
+        if (badge) {
+          badge.classList.add('has-update');
+          badge.title = SP.i18n.t('updates.availableTitle', { version: info.latest });
         }
-        ui.toast('Доступно обновление ' + info.latest, 'warn', {
-          timeout: 20000,
-          actions: [{ label: SP.i18n.t('updates.update'), onClick: function () { updateNow(info); } }]
-        });
       });
     }
   }

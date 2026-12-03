@@ -19,9 +19,9 @@ account or internet connection is required.
 - **Elements:** text, barcode (Code 128, EAN-13, Code 39, UPC-A), QR code,
   image/logo, rectangle, ellipse, line and **table**.
 - **Barcode digits offset:** move the number under/inside a barcode left/right and up/down
-  with two millimetre values in the inspector. EAN-13/UPC-A digits are printed evenly spaced,
-  with one space between every digit, and a **Generate EAN-13** button creates a random valid
-  number with the correct check digit.
+  with two millimetre values in the inspector. EAN-13/UPC-A digits are printed with normal
+  spaces between number groups (`4 843503 000179`), and a **Generate EAN-13** button creates a
+  random valid number with the correct check digit.
 - **Rich text:** bold, italic, underline and colour for individual words inside one text block.
 - **Data fields** with formatting: text, number, price, date. Insert `{{name}}`, `{{price}}`,
   `{{date}}`, `{{counter}}`, `{{serial}}` into text, barcodes and table cells.
@@ -51,8 +51,8 @@ account or internet connection is required.
 Download the latest installer from
 [GitHub Releases](https://github.com/Andante944/label-print-programm/releases/latest).
 
-- **`StickerPrint-Setup-0.2.15.exe`** — Windows installer.
-- **`StickerPrint-Portable-0.2.15.exe`** — portable build, no installation.
+- **`StickerPrint-Setup-0.2.16.exe`** — Windows installer.
+- **`StickerPrint-Portable-0.2.16.exe`** — portable build, no installation.
 
 The installer:
 
@@ -158,12 +158,12 @@ specific BarTender version.
 
 ## Updates
 
-When a new version is published, an **Update** button appears in the title bar next to the
-version number. One click checks the source, downloads the installer, verifies its SHA-256,
-installs it silently and restarts the app — nothing has to be downloaded or installed manually.
-The startup notification also has a one-click **Update** action.
+When a new version is published, the **version badge** in the title bar is highlighted. Click it
+and the **Updates** dialog opens with the update already found; the **Update** button downloads
+the installer, verifies its SHA-256, installs it silently and restarts the app — nothing has to
+be downloaded or installed manually.
 
-The version badge opens the **Updates** dialog:
+The **Updates** dialog:
 
 - the source is set automatically to the GitHub release feed; a network folder or a custom URL
   can be entered instead;
@@ -250,8 +250,8 @@ npm run dist
 
 Output:
 
-- `dist\StickerPrint-Setup-0.2.15.exe`
-- `dist\StickerPrint-Portable-0.2.15.exe`
+- `dist\StickerPrint-Setup-0.2.16.exe`
+- `dist\StickerPrint-Portable-0.2.16.exe`
 
 Prepare an update folder:
 

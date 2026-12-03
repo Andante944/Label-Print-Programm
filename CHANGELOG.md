@@ -2,6 +2,15 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.2.16 — 2026-12-03
+
+- **Update button moved into the version dialog**: no separate button in the title bar. When a
+  new version is available the version badge is highlighted; clicking it opens the Updates
+  dialog with the update already found and the **Update** button ready. One click downloads,
+  verifies SHA-256, installs and restarts.
+- **EAN-13 / UPC-A digits**: normal spaces between the number groups (`4 843503 000179`),
+  uniform gaps, digits under the bars (move them with the X/Y offsets if needed).
+
 ## 0.2.15 — 2026-12-03
 
 - **One-click update**: when a new version exists, an **Update** button appears in the title bar

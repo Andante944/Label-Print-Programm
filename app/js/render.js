@@ -201,24 +201,37 @@
       digits.style.pointerEvents = 'none';
       digits.style.transform = 'translate(' + offsetX + ', ' + offsetY + ')';
       var bandLen = units.len(band * el.h);
-      var rawDigits = M.barcodeText(el.symbology, value).replace(/\s+/g, '');
-      var shown = rawDigits.split('').join(' ');
-      var emFactor = rawDigits.length * 0.556 + Math.max(0, rawDigits.length - 1) * 0.28;
-      var availableMm = Math.max(5, el.w * 0.92);
+      var formatted = M.barcodeText(el.symbology, value);
+      var groups = formatted.split(' ').filter(function (part) { return part; });
+      var isUpc = el.symbology === 'UPC';
+      var firstPart = groups.length ? groups[0] : '';
+      var lastPart = isUpc && groups.length > 1 ? groups[groups.length - 1] : '';
+      var middleGroups = isUpc ? groups.slice(1, -1) : groups.slice(1);
+      var middle = middleGroups.join(' ');
+      var emFactor = 0;
+      for (var ch = 0; ch < middle.length; ch++) emFactor += middle.charAt(ch) === ' ' ? 0.28 : 0.6;
+      var availableMm = Math.max(5, el.w * 0.84);
       var maxByWidth = (availableMm / Math.max(1, emFactor)) * 72 / 25.4;
       var fontPt = Math.min(el.textSizePt || 6, band * el.h * 0.9 * 72 / 25.4, maxByWidth);
-      var span = document.createElement('span');
-      span.textContent = shown;
-      span.style.position = 'absolute';
-      span.style.left = '50%';
-      span.style.top = '0';
-      span.style.transform = 'translateX(-50%)';
-      span.style.fontFamily = 'Arial, sans-serif';
-      span.style.fontSize = units.font(fontPt);
-      span.style.lineHeight = bandLen;
-      span.style.color = el.lineColor || '#000000';
-      span.style.whiteSpace = 'nowrap';
-      digits.appendChild(span);
+
+      function digitsSpan(text, left, transform) {
+        var span = document.createElement('span');
+        span.textContent = text;
+        span.style.position = 'absolute';
+        span.style.left = left + '%';
+        span.style.top = '0';
+        span.style.transform = transform;
+        span.style.fontFamily = 'Arial, sans-serif';
+        span.style.fontSize = units.font(fontPt);
+        span.style.lineHeight = bandLen;
+        span.style.color = el.lineColor || '#000000';
+        span.style.whiteSpace = 'nowrap';
+        digits.appendChild(span);
+      }
+
+      if (firstPart) digitsSpan(firstPart, 4, 'none');
+      if (middle) digitsSpan(middle, 50, 'translateX(-50%)');
+      if (lastPart) digitsSpan(lastPart, 96, 'translateX(-100%)');
       host.appendChild(digits);
     } else if (el.showText) {
       var caption = document.createElement('div');

@@ -51,8 +51,8 @@ account or internet connection is required.
 Download the latest installer from
 [GitHub Releases](https://github.com/Andante944/label-print-programm/releases/latest).
 
-- **`StickerPrint-Setup-0.2.14.exe`** — Windows installer.
-- **`StickerPrint-Portable-0.2.14.exe`** — portable build, no installation.
+- **`StickerPrint-Setup-0.2.15.exe`** — Windows installer.
+- **`StickerPrint-Portable-0.2.15.exe`** — portable build, no installation.
 
 The installer:
 
@@ -158,12 +158,17 @@ specific BarTender version.
 
 ## Updates
 
-Click the version badge in the title bar → **Updates**.
+When a new version is published, an **Update** button appears in the title bar next to the
+version number. One click checks the source, downloads the installer, verifies its SHA-256,
+installs it silently and restarts the app — nothing has to be downloaded or installed manually.
+The startup notification also has a one-click **Update** action.
 
-- Set the update source: a network folder or a URL to `updates.json`.
-- Click **Check**, then **Download and install**. The installer is verified with SHA-256,
-  the app closes, updates silently and starts again.
-- Auto-check on startup can be enabled.
+The version badge opens the **Updates** dialog:
+
+- the source is set automatically to the GitHub release feed; a network folder or a custom URL
+  can be entered instead;
+- the main **Update** button checks and installs in one go;
+- auto-check on startup can be enabled.
 
 An update folder contains `updates.json` and the installer. A local folder can be placed at
 `C:\ProgramData\StickerPrint\updates\updates.json`; the app finds it automatically.
@@ -245,8 +250,8 @@ npm run dist
 
 Output:
 
-- `dist\StickerPrint-Setup-0.2.14.exe`
-- `dist\StickerPrint-Portable-0.2.14.exe`
+- `dist\StickerPrint-Setup-0.2.15.exe`
+- `dist\StickerPrint-Portable-0.2.15.exe`
 
 Prepare an update folder:
 

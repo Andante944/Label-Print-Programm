@@ -2,8 +2,12 @@
 
 All notable changes to StickerPrint are documented here.
 
-## 0.2.14 — 2026-12-03
+## 0.2.15 — 2026-12-03
 
+- **One-click update**: when a new version exists, an **Update** button appears in the title bar
+  next to the version. One click checks, downloads, verifies SHA-256, installs and restarts the
+  app. The update dialog's main button now also checks and installs in one go, and the startup
+  notification has a one-click Update action.
 - **EAN-13 / UPC-A digits are evenly spaced**: a space between every digit, all gaps the same,
   across the whole number (no extra grouping gap in the middle).
 - **Generate EAN-13 button** in the barcode inspector: creates a random valid number with the

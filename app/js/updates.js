@@ -23,12 +23,56 @@
     if (window.desktop && window.desktop.onUpdateAvailable) {
       window.desktop.onUpdateAvailable(function (info) {
         if (modalOpen) return;
+        var pill = document.getElementById('update-pill');
+        if (pill) {
+          pill.hidden = false;
+          pill.textContent = SP.i18n.t('updates.update') + ' ' + info.latest;
+          pill.onclick = function () { updateNow(info); };
+        }
         ui.toast('Доступно обновление ' + info.latest, 'warn', {
-          timeout: 12000,
-          actions: [{ label: 'Обновить', onClick: function () { open(info); } }]
+          timeout: 20000,
+          actions: [{ label: SP.i18n.t('updates.update'), onClick: function () { updateNow(info); } }]
         });
       });
     }
+  }
+
+  async function updateNow(prefill) {
+    if (!window.desktop || !window.desktop.checkUpdates) {
+      ui.toast('Обновления доступны в приложении StickerPrint', 'warn');
+      return;
+    }
+    if (modalOpen) return;
+    var state;
+    try {
+      state = await window.desktop.getUpdateSettings();
+    } catch (err) {
+      ui.toast('Не удалось получить настройки обновлений: ' + err.message, 'error');
+      return;
+    }
+    var settings = state.settings || {};
+    if (!settings.source) {
+      open();
+      return;
+    }
+    var result;
+    try {
+      result = await window.desktop.checkUpdates(settings.source);
+    } catch (err) {
+      ui.toast('Ошибка проверки обновлений: ' + err.message, 'error');
+      open();
+      return;
+    }
+    if (!result || !result.ok) {
+      ui.toast('Не удалось проверить обновления: ' + (result && result.error ? result.error : 'неизвестная ошибка'), 'error');
+      open();
+      return;
+    }
+    if (!result.hasUpdate) {
+      ui.toast(SP.i18n.t('updates.latest', { version: result.current }), 'ok');
+      return;
+    }
+    open(Object.assign({}, result, { autoInstall: true }));
   }
 
   function onProgress(payload) {
@@ -110,9 +154,9 @@
           onClick: function () { doCheck(); return false; }
         },
         {
-          label: 'Скачать и установить',
+          label: SP.i18n.t('updates.update'),
           kind: 'primary',
-          onClick: function () { doInstall(); return false; }
+          onClick: function () { ensureInstall(); return false; }
         },
         { label: 'Закрыть' }
       ]
@@ -124,8 +168,8 @@
     var sourceInput = body.querySelector('#update-source');
     var autoInput = body.querySelector('#update-auto');
     var installButton = null;
-    Array.prototype.forEach.call(modal.card.querySelectorAll('.modal-foot .btn'), function (btn) {
-      if (btn.textContent.indexOf('Скачать') >= 0) installButton = btn;
+    Array.prototype.forEach.call(modal.card.querySelectorAll('.modal-foot .btn'), function (btn, index) {
+      if (index === 2) installButton = btn;
     });
     if (installButton) installButton.disabled = true;
 
@@ -136,10 +180,11 @@
       var notes = prefill.notes ? '\n' + prefill.notes : '';
       setStatus(SP.i18n.t('updates.available', { latest: prefill.latest, current: prefill.current }) + notes +
         (prefill.size ? '\n' + SP.i18n.t('updates.size', { size: formatSize(prefill.size) }) : ''), 'warn');
+      if (prefill.autoInstall) setTimeout(function () { doInstall(); }, 200);
     } else if (!settings.source) {
       setStatus('Укажите источник обновлений: сетевую папку или URL к updates.json.', 'warn');
     } else {
-      setStatus('Нажмите «Проверить», чтобы узнать о новой версии.', '');
+      setStatus(SP.i18n.t('updates.pressUpdate'), '');
     }
 
     sourceInput.addEventListener('keydown', function (event) {
@@ -192,6 +237,14 @@
         (result.notes ? '\n' + result.notes : '') +
         (result.size ? '\n' + SP.i18n.t('updates.size', { size: formatSize(result.size) }) : '') +
         '\n' + SP.i18n.t('updates.clickInstall'), 'warn');
+    }
+
+    async function ensureInstall() {
+      if (!checked || !checked.hasUpdate) {
+        await doCheck();
+        if (!checked || !checked.hasUpdate) return;
+      }
+      doInstall();
     }
 
     async function doInstall() {
@@ -265,6 +318,7 @@
 
   SP.updates = {
     init: init,
-    open: open
+    open: open,
+    updateNow: updateNow
   };
 })(window);

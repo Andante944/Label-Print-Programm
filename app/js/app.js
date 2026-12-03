@@ -136,6 +136,13 @@
 
       if (store.state.tab !== 'design') return;
 
+      if (mod && isLetter(event, 'a')) {
+        event.preventDefault();
+        store.selectAll();
+        SP.designer.render();
+        return;
+      }
+
       if (mod && isLetter(event, 'x')) {
         event.preventDefault();
         SP.designer.rotateView();
@@ -173,7 +180,7 @@
         return;
       }
       if (event.key.indexOf('Arrow') === 0) {
-        if (!store.selectedElement()) return;
+        if (!store.selectedElements().length) return;
         event.preventDefault();
         var step = event.shiftKey ? 5 : 0.5;
         if (event.key === 'ArrowLeft') SP.designer.nudge(-step, 0);
@@ -456,10 +463,19 @@
       store.setTab(tabBeforeShortcut);
       var shortcutsOk = shortcutAdded && shortcutUndo && shortcutDup && shortcutRestored && shortcutPrint;
 
+      var selectAllCount = 0;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', ctrlKey: true, bubbles: true, cancelable: true }));
+      selectAllCount = store.state.selectionIds.length;
+      var selectAllOk = selectAllCount === store.active().elements.filter(function (e) { return !e.hidden; }).length;
+      store.selectElement(null);
+      var canvasLabel = SP.render.labelNode(store.active(), {}, { mode: 'screen', canvas: true });
+      var printLabel = SP.render.labelNode(store.active(), {}, { mode: 'print' });
+      var outsideOk = canvasLabel.style.overflow === 'visible' && printLabel.style.overflow === 'hidden';
+
       t = store.active();
       var lang = languageCheck();
       return {
-        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk && sheetRowsOk && richOk && dropOverlayOk && rotateOk && serialOk && gapOk && thermalMultiOk && lang.ok,
+        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk && selectAllOk && outsideOk && sheetRowsOk && richOk && dropOverlayOk && rotateOk && serialOk && gapOk && thermalMultiOk && lang.ok,
         lang: lang,
         templates: store.templates().length,
         active: t.name,
@@ -477,6 +493,8 @@
         counterPadOk: counterPadOk,
         eanOk: eanOk,
         shortcutsOk: shortcutsOk,
+        selectAllOk: selectAllOk,
+        outsideOk: outsideOk,
         sheetRowsOk: sheetRowsOk,
         richOk: richOk,
         dropOverlayOk: dropOverlayOk,

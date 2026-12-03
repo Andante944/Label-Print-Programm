@@ -178,9 +178,12 @@
   }
 
   function layersSection(t, selectedId) {
+    var activeIds = store.state.selectionIds && store.state.selectionIds.length
+      ? store.state.selectionIds
+      : (selectedId ? [selectedId] : []);
     var items = t.elements.slice().reverse().map(function (el) {
       var glyph = { text: 'T', barcode: '▮', qr: '▦', image: '◧', rect: '▭', ellipse: '◯', line: '─', table: '▥' }[el.type] || '•';
-      return '<div class="layer-item' + (el.id === selectedId ? ' is-active' : '') + (el.hidden ? ' is-hidden-el' : '') + '" data-action="select-layer" data-id="' + esc(el.id) + '">' +
+      return '<div class="layer-item' + (activeIds.indexOf(el.id) >= 0 ? ' is-active' : '') + (el.hidden ? ' is-hidden-el' : '') + '" data-action="select-layer" data-id="' + esc(el.id) + '">' +
         '<span class="layer-type">' + glyph + '</span>' +
         '<span class="layer-name" data-i18n-skip>' + esc(M.elementLabel(el)) + '</span>' +
         '<button type="button" class="layer-eye" data-action="toggle-hidden" data-id="' + esc(el.id) + '" title="' + (el.hidden ? 'Показать' : 'Скрыть') + '">' +

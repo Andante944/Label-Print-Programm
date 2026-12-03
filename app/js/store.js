@@ -13,6 +13,7 @@
     templates: [],
     activeId: null,
     selectionId: null,
+    selectionIds: [],
     tab: 'design',
     printers: [],
     lastPrinter: '',
@@ -118,6 +119,7 @@
     state.templates[index] = normalized;
     if (state.selectionId && !normalized.elements.some(function (e) { return e.id === state.selectionId; })) {
       state.selectionId = null;
+      state.selectionIds = [];
     }
     emit('template', normalized);
     emit('selection', state.selectionId);
@@ -169,6 +171,7 @@
     if (!options || options.activate !== false) {
       state.activeId = t.id;
       state.selectionId = null;
+      state.selectionIds = [];
       ensureDraft(t);
     }
     emit('templates');
@@ -199,6 +202,7 @@
     state.templates.splice(index + 1, 0, copy);
     state.activeId = copy.id;
     state.selectionId = null;
+    state.selectionIds = [];
     ensureDraft(copy);
     emit('templates');
     emit('template', copy);
@@ -219,6 +223,7 @@
       var next = state.templates[Math.min(index, state.templates.length - 1)];
       state.activeId = next ? next.id : null;
       state.selectionId = null;
+      state.selectionIds = [];
       if (next) ensureDraft(next);
     }
     emit('templates');
@@ -244,6 +249,7 @@
     if (!t) return;
     state.activeId = id;
     state.selectionId = null;
+    state.selectionIds = [];
     ensureDraft(t);
     lastPush = { key: null, at: 0 };
     emit('template', t);
@@ -278,6 +284,38 @@
 
   function selectElement(id) {
     state.selectionId = id || null;
+    state.selectionIds = id ? [id] : [];
+    emit('selection', state.selectionId);
+  }
+
+  function selectedElements() {
+    var t = active();
+    if (!t) return [];
+    var ids = state.selectionIds.length
+      ? state.selectionIds
+      : (state.selectionId ? [state.selectionId] : []);
+    return t.elements.filter(function (e) { return ids.indexOf(e.id) >= 0; });
+  }
+
+  function selectAll() {
+    var t = active();
+    if (!t) return;
+    state.selectionIds = t.elements.filter(function (e) { return !e.hidden; }).map(function (e) { return e.id; });
+    state.selectionId = state.selectionIds[state.selectionIds.length - 1] || null;
+    emit('selection', state.selectionId);
+  }
+
+  function toggleSelected(id) {
+    var t = active();
+    if (!t) return;
+    var exists = t.elements.some(function (e) { return e.id === id; });
+    if (!exists) return;
+    var ids = state.selectionIds.slice();
+    var index = ids.indexOf(id);
+    if (index >= 0) ids.splice(index, 1);
+    else ids.push(id);
+    state.selectionIds = ids;
+    state.selectionId = ids.length ? ids[ids.length - 1] : null;
     emit('selection', state.selectionId);
   }
 
@@ -323,10 +361,10 @@
   }
 
   function deleteSelected() {
-    if (!state.selectionId) return;
-    var id = state.selectionId;
+    var ids = state.selectionIds.length ? state.selectionIds.slice() : (state.selectionId ? [state.selectionId] : []);
+    if (!ids.length) return;
     mutate(function (t) {
-      t.elements = t.elements.filter(function (e) { return e.id !== id; });
+      t.elements = t.elements.filter(function (e) { return ids.indexOf(e.id) < 0; });
     });
     selectElement(null);
   }
@@ -844,6 +882,9 @@
     canRedo: canRedo,
     selectElement: selectElement,
     selectedElement: selectedElement,
+    selectedElements: selectedElements,
+    selectAll: selectAll,
+    toggleSelected: toggleSelected,
     addElement: addElement,
     updateElement: updateElement,
     deleteSelected: deleteSelected,

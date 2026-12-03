@@ -104,6 +104,7 @@
     'designer.modeThermal': { ru: 'термопечать (рулон)', en: 'thermal printing (roll)' },
     'designer.elements': { ru: '{n} эл.', en: '{n} items' },
     'designer.size': { ru: '{w} × {h} мм', en: '{w} × {h} mm' },
+    'designer.selectedCount': { ru: 'Выбрано: {n}', en: '{n} selected' },
 
     /* --- Table formats --------------------------------------------- */
     'format.text': { ru: 'текст', en: 'text' },

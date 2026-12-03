@@ -180,7 +180,7 @@
     stage.style.transform = rot ? 'rotate(' + rot + 'deg)' : 'none';
 
     var values = M.sampleValues(t);
-    SP.render.renderLabelInto(labelHost, t, values, { mode: 'screen', scale: scale });
+    SP.render.renderLabelInto(labelHost, t, values, { mode: 'screen', scale: scale, canvas: true });
 
     drawRulers(t);
 
@@ -253,8 +253,43 @@
 
   function updateOverlay() {
     overlay.innerHTML = '';
-    var el = store.selectedElement();
-    if (!el) return;
+    var selected = store.selectedElements();
+    if (!selected.length) return;
+
+    if (selected.length > 1) {
+      var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      selected.forEach(function (item) {
+        var itemNode = document.createElement('div');
+        itemNode.className = 'sel-item';
+        itemNode.style.left = (item.x * pxPerMm) + 'px';
+        itemNode.style.top = (item.y * pxPerMm) + 'px';
+        itemNode.style.width = Math.max(1, item.w * pxPerMm) + 'px';
+        itemNode.style.height = Math.max(1, item.h * pxPerMm) + 'px';
+        if (item.rotation) {
+          itemNode.style.transform = 'rotate(' + item.rotation + 'deg)';
+          itemNode.style.transformOrigin = 'center center';
+        }
+        overlay.appendChild(itemNode);
+        minX = Math.min(minX, item.x);
+        minY = Math.min(minY, item.y);
+        maxX = Math.max(maxX, item.x + item.w);
+        maxY = Math.max(maxY, item.y + item.h);
+      });
+      var union = document.createElement('div');
+      union.className = 'sel-box is-multi';
+      union.style.left = (minX * pxPerMm) + 'px';
+      union.style.top = (minY * pxPerMm) + 'px';
+      union.style.width = Math.max(1, (maxX - minX) * pxPerMm) + 'px';
+      union.style.height = Math.max(1, (maxY - minY) * pxPerMm) + 'px';
+      var count = document.createElement('div');
+      count.className = 'sel-size';
+      count.textContent = SP.i18n.t('designer.selectedCount', { n: selected.length });
+      union.appendChild(count);
+      overlay.appendChild(union);
+      return;
+    }
+
+    var el = selected[0];
 
     var box = document.createElement('div');
     box.className = 'sel-box';
@@ -377,6 +412,9 @@
         cols: (el.colWidths || []).slice(),
         rows: (el.rowHeights || []).slice()
       },
+      group: mode === 'move' ? store.selectedElements().map(function (item) {
+        return { el: item, x: item.x, y: item.y };
+      }) : null,
       el: el,
       moved: false,
       gesture: false
@@ -405,12 +443,21 @@
     firstMove();
 
     if (drag.mode === 'move') {
-      var t = store.active();
       var nx = snapValue(drag.startEl.x + dx, event.shiftKey);
       var ny = snapValue(drag.startEl.y + dy, event.shiftKey);
-      el.x = U.round(U.clamp(nx, -el.w + 1, t.widthMm - 1), 2);
-      el.y = U.round(U.clamp(ny, -el.h + 1, t.heightMm - 1), 2);
-      applyElementStyle(el);
+      var ddx = nx - drag.startEl.x;
+      var ddy = ny - drag.startEl.y;
+      if (drag.group && drag.group.length > 1) {
+        drag.group.forEach(function (item) {
+          item.el.x = U.round(item.x + ddx, 2);
+          item.el.y = U.round(item.y + ddy, 2);
+          applyElementStyle(item.el);
+        });
+      } else {
+        el.x = U.round(drag.startEl.x + ddx, 2);
+        el.y = U.round(drag.startEl.y + ddy, 2);
+        applyElementStyle(el);
+      }
       updateOverlay();
       return;
     }
@@ -593,9 +640,14 @@
     var node = U.closest(event.target, '[data-el-id]');
     if (node) {
       var id = node.dataset.elId;
-      if (store.state.selectionId !== id) store.selectElement(id);
-      var selected = store.selectedElement();
-      if (selected) startDrag(event, 'move', null, selected);
+      if (event.shiftKey || event.ctrlKey || event.metaKey) {
+        store.toggleSelected(id);
+        setHover([]);
+        return;
+      }
+      if (store.state.selectionIds.indexOf(id) < 0) store.selectElement(id);
+      var dragEl = store.active().elements.filter(function (item) { return item.id === id; })[0] || store.selectedElement();
+      if (dragEl) startDrag(event, 'move', null, dragEl);
       return;
     }
 
@@ -611,13 +663,15 @@
   }
 
   function nudge(dx, dy) {
-    var el = store.selectedElement();
-    if (!el) return;
-    var t = store.active();
-    store.updateElement(el.id, {
-      x: U.round(U.clamp(el.x + dx, -el.w + 1, t.widthMm - 1), 2),
-      y: U.round(U.clamp(el.y + dy, -el.h + 1, t.heightMm - 1), 2)
-    }, { coalesce: 'nudge:' + el.id });
+    var items = store.selectedElements();
+    if (!items.length) return;
+    store.mutate(function (t) {
+      t.elements.forEach(function (el) {
+        if (!items.some(function (item) { return item.id === el.id; })) return;
+        el.x = U.round(el.x + dx, 2);
+        el.y = U.round(el.y + dy, 2);
+      });
+    }, { coalesce: 'nudge' });
   }
 
   function rotateView() {

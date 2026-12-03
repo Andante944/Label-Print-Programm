@@ -390,7 +390,7 @@
     node.style.width = units.len(template.widthMm);
     node.style.height = units.len(template.heightMm);
     node.style.background = template.background || '#ffffff';
-    node.style.overflow = 'hidden';
+    node.style.overflow = o.canvas ? 'visible' : 'hidden';
     node.style.boxSizing = 'border-box';
 
     template.elements.forEach(function (el) {

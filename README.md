@@ -12,6 +12,10 @@ account or internet connection is required.
 
 - **Label designer** in millimetres with workspace rulers (like Photoshop/CorelDRAW),
   grid snapping, drag & drop, resize, rotation, layers and opacity.
+- **Multi-selection:** `Ctrl+A` selects all elements, `Shift`/`Ctrl`+click adds or removes one;
+  the whole selection can be moved or deleted together.
+- **Off-label elements:** an element dragged outside the label stays visible on the canvas
+  (so it can be parked aside) but is clipped in the preview and never printed.
 - **Elements:** text, barcode (Code 128, EAN-13, Code 39, UPC-A), QR code,
   image/logo, rectangle, ellipse, line and **table**.
 - **Rich text:** bold, italic, underline and colour for individual words inside one text block.
@@ -43,8 +47,8 @@ account or internet connection is required.
 Download the latest installer from
 [GitHub Releases](https://github.com/Andante944/label-print-programm/releases/latest).
 
-- **`StickerPrint-Setup-0.2.10.exe`** — Windows installer.
-- **`StickerPrint-Portable-0.2.10.exe`** — portable build, no installation.
+- **`StickerPrint-Setup-0.2.11.exe`** — Windows installer.
+- **`StickerPrint-Portable-0.2.11.exe`** — portable build, no installation.
 
 The installer:
 
@@ -200,6 +204,8 @@ in Page setup.
 | `Shift` while dragging | Disable snapping |
 | `Shift` while rotating | 15° steps |
 | `Ctrl + wheel` | Canvas zoom |
+| `Ctrl+A` | Select all elements |
+| `Shift + click` / `Ctrl + click` | Add or remove an element from the selection |
 | `Alt + click` | Select the next element in a stack of overlapping elements |
 | `Esc` | Clear selection |
 
@@ -235,8 +241,8 @@ npm run dist
 
 Output:
 
-- `dist\StickerPrint-Setup-0.2.10.exe`
-- `dist\StickerPrint-Portable-0.2.10.exe`
+- `dist\StickerPrint-Setup-0.2.11.exe`
+- `dist\StickerPrint-Portable-0.2.11.exe`
 
 Prepare an update folder:
 

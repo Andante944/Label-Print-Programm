@@ -2,12 +2,16 @@
 
 All notable changes to StickerPrint are documented here.
 
-## 0.2.10 — 2026-12-03
+## 0.2.11 — 2026-12-03
 
-- **EAN-13 / UPC-A digits now sit inside the symbol**: the bars are shortened, the guard bars
-  extend down, and the number is placed between them (first digit in the left quiet zone, six
-  digits under each half). The digits no longer hang below the barcode.
-- Quiet zones added on both sides of EAN-13/UPC-A, as required by the standard.
+- **EAN-13 / UPC-A digits now sit inside the symbol**: data bars are shortened, guard bars
+  extend down and the number is placed between them (first digit in the left quiet zone, six
+  digits under each half). Quiet zones added on both sides.
+- **Multi-selection**: `Ctrl+A` selects every element; `Shift` or `Ctrl` + click adds or removes
+  one element. The selection is moved, nudged and deleted as a group.
+- **Elements can be parked outside the label**: drag a block away from the label and it stays
+  visible on the canvas, but it is clipped in the preview and never printed.
+- The canvas no longer clips the label contents, so off-label blocks remain visible.
 
 ## 0.2.9 — 2026-12-03
 

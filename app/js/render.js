@@ -175,12 +175,12 @@
       caption.style.flex = '0 0 auto';
       caption.style.fontSize = units.font(el.textSizePt || 6);
       caption.style.fontFamily = 'Arial, sans-serif';
-      caption.style.lineHeight = '1.15';
+      caption.style.lineHeight = '1.1';
       caption.style.textAlign = 'center';
       caption.style.whiteSpace = 'nowrap';
       caption.style.overflow = 'hidden';
       caption.style.color = el.lineColor || '#000000';
-      caption.style.marginTop = units.len(0.25);
+      caption.style.marginTop = units.len(0.1);
       node.appendChild(caption);
     }
     return node;

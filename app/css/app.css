@@ -738,6 +738,11 @@ svg { display: block; }
 
 .canvas-label .sp-el { cursor: move; }
 
+.canvas-label .sp-el.is-hover {
+  outline: 1.5px dashed rgba(37, 99, 235, 0.9);
+  outline-offset: 1px;
+}
+
 .canvas-label .sp-el-barcode,
 .canvas-label .sp-el-qr,
 .canvas-label .sp-el-image { cursor: move; }

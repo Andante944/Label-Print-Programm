@@ -208,6 +208,39 @@
     return labelHost.querySelector('[data-el-id="' + U.escapeSelector(id) + '"]');
   }
 
+  var hoverIds = [];
+
+  function setHover(ids) {
+    if (hoverIds.join('|') === ids.join('|')) return;
+    hoverIds.forEach(function (id) {
+      var node = elementNode(id);
+      if (node) node.classList.remove('is-hover');
+    });
+    hoverIds = ids.slice();
+    hoverIds.forEach(function (id) {
+      var node = elementNode(id);
+      if (node) node.classList.add('is-hover');
+    });
+  }
+
+  function stackIds(event) {
+    if (!document.elementsFromPoint) return [];
+    var nodes = document.elementsFromPoint(event.clientX, event.clientY);
+    var ids = [];
+    for (var i = 0; i < nodes.length; i++) {
+      var host = nodes[i].closest ? nodes[i].closest('[data-el-id]') : null;
+      if (!host) continue;
+      var id = host.dataset.elId;
+      if (id && ids.indexOf(id) < 0) ids.push(id);
+    }
+    return ids;
+  }
+
+  function onStagePointerMove(event) {
+    if (drag) return;
+    setHover(stackIds(event));
+  }
+
   function applyElementStyle(el) {
     var node = elementNode(el.id);
     if (!node) return;
@@ -533,6 +566,21 @@
     var handleEl = U.closest(event.target, '[data-handle]');
     var el = store.selectedElement();
 
+    if (event.altKey) {
+      var stack = stackIds(event);
+      if (stack.length) {
+        var index = stack.indexOf(store.state.selectionId);
+        var nextId = stack[(index + 1) % stack.length];
+        store.selectElement(nextId);
+        var picked = store.selectedElement();
+        if (picked && SP.ui && SP.ui.toast) SP.ui.toast(M.elementLabel(picked), 'ok');
+        setHover([]);
+        return;
+      }
+    }
+
+    setHover([]);
+
     if (handleEl && el) {
       var handle = handleEl.dataset.handle;
       if (handle === 'rotate') startDrag(event, 'rotate', handle, el);
@@ -602,6 +650,8 @@
     });
 
     stage.addEventListener('pointerdown', onStagePointerDown);
+    stage.addEventListener('pointermove', onStagePointerMove);
+    stage.addEventListener('pointerleave', function () { setHover([]); });
     stage.addEventListener('dblclick', onStageDoubleClick);
 
     var rotateBtn = document.getElementById('btn-rotate-view');

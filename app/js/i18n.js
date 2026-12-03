@@ -127,6 +127,10 @@
     'table.headerFill': { ru: 'Фон заголовка', en: 'Header background' },
     'table.gripCol': { ru: 'Ширина колонки', en: 'Column width' },
     'table.gripRow': { ru: 'Высота строки', en: 'Row height' },
+    'layers.stackHint': {
+      ru: 'Наложенные блоки: Alt + клик на холсте выбирает следующий блок в стопке.',
+      en: 'Overlapping elements: Alt + click on the canvas selects the next element in the stack.'
+    },
 
     /* --- Print screen ---------------------------------------------- */
     'print.labelsPages': { ru: '{labels} · {pages}', en: '{labels} · {pages}' },

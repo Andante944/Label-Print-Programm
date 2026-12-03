@@ -192,7 +192,8 @@
 
     return section('Слои',
       '<div class="layers">' + (items || '<div class="hint">Пока нет элементов.</div>') + '</div>' +
-      '<div class="hint">Верхний элемент в списке печатается поверх остальных.</div>'
+      '<div class="hint">Верхний элемент в списке печатается поверх остальных.</div>' +
+      '<div class="hint">' + esc(SP.i18n.t('layers.stackHint')) + '</div>'
     );
   }
 

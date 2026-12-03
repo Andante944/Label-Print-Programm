@@ -43,8 +43,8 @@ account or internet connection is required.
 Download the latest installer from
 [GitHub Releases](https://github.com/Andante944/label-print-programm/releases/latest).
 
-- **`StickerPrint-Setup-0.2.7.exe`** — Windows installer.
-- **`StickerPrint-Portable-0.2.7.exe`** — portable build, no installation.
+- **`StickerPrint-Setup-0.2.8.exe`** — Windows installer.
+- **`StickerPrint-Portable-0.2.8.exe`** — portable build, no installation.
 
 The installer:
 
@@ -195,6 +195,7 @@ in Page setup.
 | `Shift` while dragging | Disable snapping |
 | `Shift` while rotating | 15° steps |
 | `Ctrl + wheel` | Canvas zoom |
+| `Alt + click` | Select the next element in a stack of overlapping elements |
 | `Esc` | Clear selection |
 
 Shortcuts work with Russian and English keyboard layouts. Arrow keys, `Delete` and `Ctrl+Z`
@@ -229,8 +230,8 @@ npm run dist
 
 Output:
 
-- `dist\StickerPrint-Setup-0.2.7.exe`
-- `dist\StickerPrint-Portable-0.2.7.exe`
+- `dist\StickerPrint-Setup-0.2.8.exe`
+- `dist\StickerPrint-Portable-0.2.8.exe`
 
 Prepare an update folder:
 

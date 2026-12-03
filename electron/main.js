@@ -1983,10 +1983,13 @@ if (!gotLock) {
       pendingOpenPath = file;
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('app:open-file', file);
     }
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      createMainWindow();
+      return;
     }
+    if (!mainWindow.isVisible()) mainWindow.show();
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
   });
 
   app.whenReady().then(() => {

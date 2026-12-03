@@ -2,6 +2,18 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.2.8 — 2026-12-03
+
+- **Launching the app now always opens a window**: if an earlier copy is still running without a
+  visible window, clicking the desktop icon or the Start menu entry brings up a window instead
+  of doing nothing.
+- **Hover highlight**: the element under the cursor is outlined on the canvas, so it is clear
+  what a click will select.
+- **Alt + click** on the canvas selects the next element in a stack of overlapping elements,
+  so a block that lies under another can be reached without using the layers list.
+- Clicking an empty part of the canvas clears the selection.
+- EAN-13 / UPC-A digits sit flush under the bars.
+
 ## 0.2.7 — 2026-12-03
 
 - **EAN-13 and UPC-A numbers are now grouped with spaces** in the human-readable text under

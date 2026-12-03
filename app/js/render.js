@@ -259,9 +259,11 @@
     var node = document.createElement('div');
     var rows = Math.max(1, Math.round(el.rows || 1));
     var cols = Math.max(1, Math.round(el.cols || 1));
+    var colWeights = M.tableWeights(el.colWidths, cols);
+    var rowWeights = M.tableWeights(el.rowHeights, rows);
     node.style.display = 'grid';
-    node.style.gridTemplateColumns = 'repeat(' + cols + ', 1fr)';
-    node.style.gridTemplateRows = 'repeat(' + rows + ', 1fr)';
+    node.style.gridTemplateColumns = colWeights.map(function (w) { return 'minmax(0, ' + w + 'fr)'; }).join(' ');
+    node.style.gridTemplateRows = rowWeights.map(function (h) { return 'minmax(0, ' + h + 'fr)'; }).join(' ');
     node.style.boxSizing = 'border-box';
     node.style.overflow = 'hidden';
     node.style.fontFamily = '"' + (el.fontFamily || 'Arial') + '", Arial, sans-serif';

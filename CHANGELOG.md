@@ -2,6 +2,17 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.2.6 — 2026-12-03
+
+- **Table line editing**: drag the inner vertical lines on the canvas to change column widths
+  and the horizontal lines to change row heights. Sizes are saved in `.sticker` and scaled with
+  the table.
+- **Header background is off by default** — the grey header row is gone; enable
+  "Header background" in the inspector if you need a fill. Tables created earlier lose the
+  default grey fill automatically.
+- New "Even out" button resets all columns and rows to equal size.
+- Wider inspector labels so long English and Russian captions fit without clipping.
+
 ## 0.2.5 — 2026-12-01
 
 - **Russian / English interface** with a `RU | EN` switch in the top bar; Russian stays the

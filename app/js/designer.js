@@ -253,7 +253,47 @@
     size.textContent = SP.i18n.t('designer.size', { w: U.round(el.w, 1), h: U.round(el.h, 1) });
     box.appendChild(size);
 
+    if (el.type === 'table') {
+      var cols = Math.max(1, Math.round(el.cols || 1));
+      var rows = Math.max(1, Math.round(el.rows || 1));
+      var colWeights = M.tableWeights(el.colWidths, cols);
+      var rowWeights = M.tableWeights(el.rowHeights, rows);
+      var cSum = 0;
+      for (var ci = 0; ci < cols - 1; ci++) {
+        cSum += colWeights[ci];
+        var colGrip = document.createElement('div');
+        colGrip.className = 'table-grip table-grip-col';
+        colGrip.dataset.handle = 'col:' + ci;
+        colGrip.style.left = (cSum * 100) + '%';
+        colGrip.title = SP.i18n.t('table.gripCol');
+        box.appendChild(colGrip);
+      }
+      var rSum = 0;
+      for (var ri = 0; ri < rows - 1; ri++) {
+        rSum += rowWeights[ri];
+        var rowGrip = document.createElement('div');
+        rowGrip.className = 'table-grip table-grip-row';
+        rowGrip.dataset.handle = 'row:' + ri;
+        rowGrip.style.top = (rSum * 100) + '%';
+        rowGrip.title = SP.i18n.t('table.gripRow');
+        box.appendChild(rowGrip);
+      }
+    }
+
     overlay.appendChild(box);
+  }
+
+  function applyTableGrid(el) {
+    var node = elementNode(el.id);
+    if (!node) return;
+    var cols = Math.max(1, Math.round(el.cols || 1));
+    var rows = Math.max(1, Math.round(el.rows || 1));
+    node.style.gridTemplateColumns = M.tableWeights(el.colWidths, cols).map(function (w) {
+      return 'minmax(0, ' + w + 'fr)';
+    }).join(' ');
+    node.style.gridTemplateRows = M.tableWeights(el.rowHeights, rows).map(function (h) {
+      return 'minmax(0, ' + h + 'fr)';
+    }).join(' ');
   }
 
   function pointerMm(event, rect, rot, stageWidth, stageHeight) {
@@ -300,6 +340,10 @@
       stageH: stage.offsetHeight,
       start: pointerMm(event, rect, rot, stage.offsetWidth, stage.offsetHeight),
       startEl: { x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation },
+      startWeights: {
+        cols: (el.colWidths || []).slice(),
+        rows: (el.rowHeights || []).slice()
+      },
       el: el,
       moved: false,
       gesture: false
@@ -342,6 +386,11 @@
       resizeElement(event, p);
       applyElementStyle(el);
       updateOverlay();
+      return;
+    }
+
+    if (drag.mode === 'col' || drag.mode === 'row') {
+      resizeTableLine(event, p);
       return;
     }
 
@@ -409,6 +458,54 @@
     el.y = U.round(ncy - newH / 2, 2);
   }
 
+  function resizeTableLine(event, p) {
+    var el = drag.el;
+    var isCol = drag.mode === 'col';
+    var index = Number(drag.handle);
+    var count = Math.max(1, Math.round(isCol ? (el.cols || 1) : (el.rows || 1)));
+    if (index < 0 || index >= count - 1) return;
+    var prop = isCol ? 'colWidths' : 'rowHeights';
+    var source = drag.startWeights[isCol ? 'cols' : 'rows'];
+    if (!source || source.length !== count) source = M.tableWeights(el[prop], count);
+    var totalMm = isCol ? el.w : el.h;
+    var sizes = source.map(function (w) { return w * totalMm; });
+
+    var angle = (drag.startEl.rotation || 0) * Math.PI / 180;
+    var dx = p.x - drag.start.x;
+    var dy = p.y - drag.start.y;
+    var along = isCol ? (dx * Math.cos(angle) + dy * Math.sin(angle))
+      : (-dx * Math.sin(angle) + dy * Math.cos(angle));
+
+    var leftStart = sizes[index];
+    var rightStart = sizes[index + 1];
+    var min = Math.min(2, (leftStart + rightStart) / 3);
+    var delta = along;
+
+    if (!event.shiftKey && store.state.view.snap) {
+      var before = sizes.slice(0, index).reduce(function (acc, value) { return acc + value; }, 0);
+      var boundary = Math.round((before + leftStart + delta) * 2) / 2;
+      delta = boundary - before - leftStart;
+    }
+
+    var newLeft = leftStart + delta;
+    var newRight = rightStart - delta;
+    if (newLeft < min) {
+      newRight -= (min - newLeft);
+      newLeft = min;
+    }
+    if (newRight < min) {
+      newLeft -= (min - newRight);
+      newRight = min;
+    }
+    sizes[index] = newLeft;
+    sizes[index + 1] = newRight;
+
+    var sum = sizes.reduce(function (acc, value) { return acc + value; }, 0) || 1;
+    el[prop] = sizes.map(function (value) { return U.round(value / sum, 4); });
+    applyTableGrid(el);
+    updateOverlay();
+  }
+
   function onPointerUp() {
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
@@ -439,6 +536,8 @@
     if (handleEl && el) {
       var handle = handleEl.dataset.handle;
       if (handle === 'rotate') startDrag(event, 'rotate', handle, el);
+      else if (handle.indexOf('col:') === 0) startDrag(event, 'col', handle.slice(4), el);
+      else if (handle.indexOf('row:') === 0) startDrag(event, 'row', handle.slice(4), el);
       else startDrag(event, 'resize', handle, el);
       return;
     }

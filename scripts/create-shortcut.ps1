@@ -28,9 +28,9 @@ function Resolve-Target {
   }
 
   $candidates = @(
-    (Join-Path $root "dist\win-unpacked\StickerPrint.exe"),
     (Join-Path $env:LOCALAPPDATA "Programs\StickerPrint\StickerPrint.exe"),
-    (Join-Path $root "dist\StickerPrint-Portable-0.2.5.exe")
+    (Join-Path $root "dist\win-unpacked\StickerPrint.exe"),
+    (Join-Path $env:ProgramFiles "StickerPrint\StickerPrint.exe")
   )
   foreach ($candidate in $candidates) {
     if (Test-Path $candidate) { return (Resolve-Path $candidate).Path }

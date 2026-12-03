@@ -790,6 +790,44 @@ svg { display: block; }
 .sel-handle[data-handle="sw"] { cursor: nesw-resize; }
 .sel-handle[data-handle="w"] { cursor: ew-resize; }
 
+.table-grip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  z-index: 4;
+}
+
+.table-grip::after {
+  content: "";
+  background: var(--accent);
+  opacity: 0.5;
+  border-radius: 2px;
+}
+
+.table-grip:hover::after { opacity: 1; }
+
+.table-grip-col {
+  top: 0;
+  bottom: 0;
+  width: 11px;
+  margin-left: -5.5px;
+  cursor: col-resize;
+}
+
+.table-grip-col::after { width: 2px; height: 100%; }
+
+.table-grip-row {
+  left: 0;
+  right: 0;
+  height: 11px;
+  margin-top: -5.5px;
+  cursor: row-resize;
+}
+
+.table-grip-row::after { height: 2px; width: 100%; }
+
 .sel-rotate {
   position: absolute;
   left: 50%;
@@ -887,7 +925,7 @@ svg { display: block; }
 
 .insp-row {
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr);
+  grid-template-columns: 86px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   margin-bottom: 7px;

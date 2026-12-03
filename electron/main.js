@@ -1884,6 +1884,7 @@ async function runSmoke(win) {
     errors.push('rich-text: ' + err.message);
   }
 
+  let tableLayout = null;
   try {
     const tableOutcome = await win.webContents.executeJavaScript(`(() => {
       try {
@@ -1903,6 +1904,24 @@ async function runSmoke(win) {
     await delay(450);
     const tableShot = await win.webContents.capturePage();
     fs.writeFileSync(path.join(outDir, 'app-table.png'), tableShot.toPNG());
+    tableLayout = await win.webContents.executeJavaScript(`(() => {
+      const el = SP.store.selectedElement();
+      SP.store.updateElement(el.id, { colWidths: [0.7, 0.3], rowHeights: [0.2, 0.5, 0.3] });
+      SP.designer.render();
+      const node = document.querySelector('.sp-el-table');
+      const header = node ? node.querySelector('div') : null;
+      return {
+        grid: node ? node.style.gridTemplateColumns : '',
+        rows: node ? node.style.gridTemplateRows : '',
+        header: header ? getComputedStyle(header).backgroundColor : '',
+        grips: document.querySelectorAll('.table-grip').length
+      };
+    })()`);
+    if (!/0\.7fr/.test(tableLayout.grid) || !/0\.3fr/.test(tableLayout.grid) ||
+      !/0\.5fr/.test(tableLayout.rows) || tableLayout.grips < 2 ||
+      !/rgba\(0, 0, 0, 0\)|transparent/.test(tableLayout.header)) {
+      errors.push('table-layout: ' + JSON.stringify(tableLayout));
+    }
     await win.webContents.executeJavaScript('(() => { const b = document.querySelector(".modal-close"); if (b) b.click(); SP.store.undo(); SP.inspector.render(); SP.designer.render(); return true; })()');
     await delay(150);
   } catch (err) {
@@ -1917,6 +1936,7 @@ async function runSmoke(win) {
     fileFormats,
     updates,
     richFormat,
+    tableLayout,
     pageSetup,
     mouse,
     barcodeDrag,
@@ -1942,6 +1962,7 @@ async function runSmoke(win) {
     fileFormats.ok &&
     updates.ok &&
     richFormat.ok &&
+    tableLayout && /0\.7fr/.test(tableLayout.grid) && tableLayout.grips >= 2 &&
     pageSetup.ok &&
     rotation.ok &&
     errors.length === 0;

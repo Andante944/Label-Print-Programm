@@ -177,6 +177,8 @@
         [tr('table.defaultItem', 'Товар'), '{{name}}'],
         [tr('table.defaultPrice', 'Цена'), '{{price}}']
       ],
+      colWidths: tableWeights(null, 2),
+      rowHeights: tableWeights(null, 3),
       fontFamily: 'Arial',
       fontSizePt: 7.5,
       color: '#111111',
@@ -189,9 +191,29 @@
       borderWidthMm: 0.2,
       headerRow: true,
       headerBold: true,
-      headerBg: '#eef1f5',
+      headerBg: 'transparent',
       cellBg: 'transparent'
     }, patch || {}));
+  }
+
+  function tableWeights(list, count) {
+    var n = Math.max(1, Math.round(count || 1));
+    var source = Array.isArray(list) ? list : [];
+    var values = [];
+    var sum = 0;
+    for (var i = 0; i < n; i++) {
+      var value = U.number(source[i], 0);
+      if (!(value > 0)) value = 0;
+      values.push(value);
+      sum += value;
+    }
+    var average = sum > 0 ? sum / n : 1;
+    values = values.map(function (value) { return value > 0 ? value : average; });
+    var total = values.reduce(function (acc, value) { return acc + value; }, 0) || 1;
+    var result = values.map(function (value) { return U.round(value / total, 4); });
+    var fixed = result.reduce(function (acc, value) { return acc + value; }, 0);
+    result[result.length - 1] = U.round(result[result.length - 1] + (1 - fixed), 4);
+    return result;
   }
 
   function factory(type, patch) {
@@ -477,6 +499,8 @@
         cells.push(row);
       }
       el.cells = cells;
+      el.colWidths = tableWeights(raw.colWidths, el.cols);
+      el.rowHeights = tableWeights(raw.rowHeights, el.rows);
       el.fontSizePt = U.clamp(U.number(raw.fontSizePt, 7.5), 3, 72);
       el.lineHeight = U.clamp(U.number(raw.lineHeight, 1.1), 0.7, 3);
       el.paddingMm = U.clamp(U.number(raw.paddingMm, 1), 0, 10);
@@ -486,7 +510,7 @@
       el.showBorders = raw.showBorders !== false;
       el.headerRow = raw.headerRow !== false;
       el.headerBold = raw.headerBold !== false;
-      el.headerBg = raw.headerBg || '#eef1f5';
+      el.headerBg = raw.headerBg === '#eef1f5' ? 'transparent' : (raw.headerBg || 'transparent');
       el.cellBg = raw.cellBg || 'transparent';
       el.fontFamily = raw.fontFamily || 'Arial';
       el.color = raw.color || '#111111';
@@ -673,6 +697,7 @@
     createTemplate: createTemplate,
     normalizeTemplate: normalizeTemplate,
     normalizeElement: normalizeElement,
+    tableWeights: tableWeights,
     normalizeFields: normalizeFields,
     defaultFields: defaultFields,
     defaultSheet: defaultSheet,

@@ -114,6 +114,19 @@
     'table.defaultValue': { ru: 'Значение', en: 'Value' },
     'table.defaultItem': { ru: 'Товар', en: 'Item' },
     'table.defaultPrice': { ru: 'Цена', en: 'Price' },
+    'table.dragHint': {
+      ru: 'Перетащите линии внутри таблицы на холсте, чтобы изменить ширину колонок и высоту строк.',
+      en: 'Drag the inner lines of the table on the canvas to change column widths and row heights.'
+    },
+    'table.editorHint': {
+      ru: 'Ширину колонок и высоту строк можно менять, перетаскивая линии на холсте.',
+      en: 'Column widths and row heights can be changed by dragging the lines on the canvas.'
+    },
+    'table.even': { ru: 'Равномерно', en: 'Even out' },
+    'table.evenHint': { ru: 'Сделать все колонки и строки одинакового размера', en: 'Make all columns and rows the same size' },
+    'table.headerFill': { ru: 'Фон заголовка', en: 'Header background' },
+    'table.gripCol': { ru: 'Ширина колонки', en: 'Column width' },
+    'table.gripRow': { ru: 'Высота строки', en: 'Row height' },
 
     /* --- Print screen ---------------------------------------------- */
     'print.labelsPages': { ru: '{labels} · {pages}', en: '{labels} · {pages}' },

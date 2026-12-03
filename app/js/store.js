@@ -314,6 +314,10 @@
       if (!el) return;
       Object.assign(el, patch);
       if (el.type === 'line' && patch.h != null) el.h = U.clamp(el.h, 0.2, 5);
+      if (el.type === 'table' && (patch.rows != null || patch.cols != null)) {
+        el.colWidths = M.tableWeights(el.colWidths, el.cols);
+        el.rowHeights = M.tableWeights(el.rowHeights, el.rows);
+      }
     }, opts);
   }
 

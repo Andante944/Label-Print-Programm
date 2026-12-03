@@ -1,6 +1,6 @@
 {
   "name": "sticker-print",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "StickerPrint — label and sticker designer with direct thermal, thermal transfer and A4 printing (simplified BarTender alternative)",
   "main": "electron/main.js",
   "author": "Etichete",
@@ -78,3 +78,4 @@
     }
   }
 }
+

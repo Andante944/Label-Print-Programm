@@ -370,12 +370,15 @@
 
   function tableProps(t, el) {
     var fonts = M.FONTS.map(function (f) { return { value: f.id, label: f.name }; });
+    var headerFill = !!(el.headerBg && el.headerBg !== 'transparent');
     return section('Таблица',
       '<div class="insp-actions" style="margin-bottom:9px">' +
       '<button type="button" class="btn btn-primary" data-action="edit-table">Редактировать таблицу…</button>' +
+      '<button type="button" class="btn btn-soft" data-action="even-table" title="' + esc(SP.i18n.t('table.evenHint')) + '">' + esc(SP.i18n.t('table.even')) + '</button>' +
       '</div>' +
       '<div class="hint" style="margin-top:0">Строк: <b>' + el.rows + '</b>, колонок: <b>' + el.cols + '</b>. ' +
       'В ячейках работают поля <code>{{name}}</code>, <code>{{price}}</code>, <code>{{serial}}</code>.</div>' +
+      '<div class="hint" style="margin-top:0">' + esc(SP.i18n.t('table.dragHint')) + '</div>' +
       '<div class="insp-row"><label>Гарнитура</label><select class="select" data-scope="element" data-prop="fontFamily">' + options(fonts, el.fontFamily) + '</select></div>' +
       '<div class="insp-row"><label>Размер</label><div class="unit-input"><input class="input" type="number" min="3" max="72" step="0.5" value="' + esc(el.fontSizePt) + '" data-scope="element" data-prop="fontSizePt" data-type="number"><span class="unit">pt</span></div></div>' +
       '<div class="insp-row"><label>По ширине</label><div class="seg-mini">' +
@@ -395,7 +398,8 @@
       colorRow('Цвет текста', 'element', 'color', el.color) +
       '<label class="check check-block" style="margin:7px 0"><input type="checkbox" data-scope="element" data-prop="headerRow"' + (el.headerRow ? ' checked' : '') + '><span>Заголовок в первой строке</span></label>' +
       '<label class="check check-block" style="margin:0 0 7px"><input type="checkbox" data-scope="element" data-prop="headerBold"' + (el.headerBold ? ' checked' : '') + '><span>Жирный заголовок</span></label>' +
-      colorRow('Фон заголовка', 'element', 'headerBg', el.headerBg) +
+      '<label class="check check-block" style="margin:0 0 7px"><input type="checkbox" data-action="toggle-header-fill"' + (headerFill ? ' checked' : '') + '><span>' + esc(SP.i18n.t('table.headerFill')) + '</span></label>' +
+      (headerFill ? colorRow('Фон заголовка', 'element', 'headerBg', el.headerBg) : '') +
       colorRow('Фон ячеек', 'element', 'cellBg', el.cellBg) +
       '<label class="check" style="margin:7px 0"><input type="checkbox" data-scope="element" data-prop="showBorders"' + (el.showBorders ? ' checked' : '') + '><span>Границы</span></label>' +
       colorRow('Цвет границ', 'element', 'borderColor', el.borderColor) +
@@ -682,6 +686,22 @@
       case 'edit-table':
         if (el && el.type === 'table') openTableEditor(el);
         break;
+      case 'even-table':
+        if (el && el.type === 'table') {
+          store.updateElement(el.id, {
+            colWidths: M.tableWeights(null, el.cols),
+            rowHeights: M.tableWeights(null, el.rows)
+          });
+          render();
+        }
+        break;
+      case 'toggle-header-fill':
+        if (el && el.type === 'table') {
+          var headerFilled = !!(el.headerBg && el.headerBg !== 'transparent');
+          store.updateElement(el.id, { headerBg: headerFilled ? 'transparent' : '#ffffff' });
+          render();
+        }
+        break;
       case 'pick-image':
         pickImage(el);
         break;
@@ -878,7 +898,8 @@
       '<span class="table-editor-dims" id="table-editor-dims"></span>' +
       '<span class="hint" style="margin:0">Ячейки: текст и поля, например <code>{{name}}</code></span>' +
       '</div>' +
-      '<div class="table-editor-scroll" id="table-editor-grid"></div>';
+      '<div class="table-editor-scroll" id="table-editor-grid"></div>' +
+      '<div class="hint" style="margin:0">' + esc(SP.i18n.t('table.editorHint')) + '</div>';
 
     var gridHost = body.querySelector('#table-editor-grid');
     var dims = body.querySelector('#table-editor-dims');

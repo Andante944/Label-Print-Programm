@@ -43,8 +43,8 @@ account or internet connection is required.
 Download the latest installer from
 [GitHub Releases](https://github.com/Andante944/label-print-programm/releases/latest).
 
-- **`StickerPrint-Setup-0.2.5.exe`** — Windows installer.
-- **`StickerPrint-Portable-0.2.5.exe`** — portable build, no installation.
+- **`StickerPrint-Setup-0.2.6.exe`** — Windows installer.
+- **`StickerPrint-Portable-0.2.6.exe`** — portable build, no installation.
 
 The installer:
 
@@ -108,13 +108,14 @@ Example: 20 → 11, step −1, 10 copies per value → 100 labels.
 Add a table from the designer toolbar. In the inspector click **Edit table…**:
 
 - edit cell contents, add/remove rows and columns;
+- **drag the inner lines on the canvas** to change column widths and row heights;
 - field placeholders work in cells (`{{name}}`, `{{price}}`, …);
 - font, size, colour, alignment, padding, line height;
-- first row as a header (bold and coloured background);
-- borders (on/off, colour, width), cell background.
+- first row as a header (bold, optional background — off by default);
+- borders (on/off, colour, width), cell background;
+- **Even out** resets all columns and rows to the same size.
 
-Limits: 20 rows × 10 columns; columns currently have equal widths; per-cell formatting is not
-available yet.
+Limits: 20 rows × 10 columns; per-cell formatting is not available yet.
 
 ## BarTender `.btw`
 
@@ -228,8 +229,8 @@ npm run dist
 
 Output:
 
-- `dist\StickerPrint-Setup-0.2.5.exe`
-- `dist\StickerPrint-Portable-0.2.5.exe`
+- `dist\StickerPrint-Setup-0.2.6.exe`
+- `dist\StickerPrint-Portable-0.2.6.exe`
 
 Prepare an update folder:
 

@@ -2,6 +2,11 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.2.12 — 2026-12-03
+
+- EAN-13 / UPC-A digits got a small gap above and below, so they no longer touch the bars or the
+  bottom edge of the barcode.
+
 ## 0.2.11 — 2026-12-03
 
 - **EAN-13 / UPC-A digits now sit inside the symbol**: data bars are shortened, guard bars

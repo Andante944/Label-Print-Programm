@@ -198,7 +198,7 @@
       var bandLen = units.len(band * el.h);
       var parts = M.barcodeText(el.symbology, value).split(' ').filter(function (part) { return part; });
       var spots = el.symbology === 'UPC' ? [4, 28.3, 69.9, 96] : [4, 29.2, 70.8];
-      var fontPt = Math.min(el.textSizePt || 6, band * el.h * 0.92 * 72 / 25.4);
+      var fontPt = Math.min(el.textSizePt || 6, band * el.h * 0.78 * 72 / 25.4);
       parts.forEach(function (part, index) {
         var span = document.createElement('span');
         span.textContent = part;

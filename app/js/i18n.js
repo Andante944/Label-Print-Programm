@@ -107,6 +107,7 @@
     'designer.selectedCount': { ru: 'Выбрано: {n}', en: '{n} selected' },
     'barcode.offsetX': { ru: 'Сдвиг цифр X', en: 'Digits offset X' },
     'barcode.offsetY': { ru: 'Сдвиг цифр Y', en: 'Digits offset Y' },
+    'barcode.spacing': { ru: 'Расстояние между цифрами', en: 'Digit spacing' },
     'barcode.generateEan': { ru: 'Сгенерировать EAN-13', en: 'Generate EAN-13' },
     'barcode.generated': { ru: 'Сгенерирован EAN-13: {value}', en: 'Generated EAN-13: {value}' },
 

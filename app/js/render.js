@@ -157,6 +157,7 @@
     var band = isEan ? U.clamp(eanFontMm / Math.max(1, el.h), 0.14, 0.35) : 0;
     var offsetX = units.len(el.textOffsetXMm || 0);
     var offsetY = units.len(el.textOffsetYMm || 0);
+    var letterSpacing = units.len(el.textLetterSpacingMm || 0);
     if (isEan) {
       host.style.paddingLeft = '8%';
       host.style.paddingRight = '8%';
@@ -221,6 +222,7 @@
         span.style.fontFamily = 'Arial, sans-serif';
         span.style.fontSize = units.font(eanFontPt);
         span.style.lineHeight = bandLen;
+        span.style.letterSpacing = letterSpacing;
         span.style.color = el.lineColor || '#000000';
         span.style.whiteSpace = 'nowrap';
         digits.appendChild(span);
@@ -238,6 +240,7 @@
       caption.style.fontSize = units.font(el.textSizePt || 6);
       caption.style.fontFamily = 'Arial, sans-serif';
       caption.style.lineHeight = '1.1';
+      caption.style.letterSpacing = letterSpacing;
       caption.style.textAlign = 'center';
       caption.style.whiteSpace = 'nowrap';
       caption.style.overflow = 'hidden';

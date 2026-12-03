@@ -118,6 +118,7 @@
       textSizePt: 6,
       textOffsetXMm: 0,
       textOffsetYMm: 0,
+      textLetterSpacingMm: 0,
       lineColor: '#000000',
       background: '#ffffff',
       serial: { enabled: false, from: 1, to: 1, step: -1, copies: 1, pad: 0 }
@@ -463,6 +464,7 @@
       el.textSizePt = U.clamp(U.number(raw.textSizePt, 6), 3, 40);
       el.textOffsetXMm = U.clamp(U.number(raw.textOffsetXMm, 0), -30, 30);
       el.textOffsetYMm = U.clamp(U.number(raw.textOffsetYMm, 0), -30, 30);
+      el.textLetterSpacingMm = U.clamp(U.number(raw.textLetterSpacingMm, 0), -5, 20);
       el.showText = raw.showText !== false;
       el.symbology = BARCODE_FORMATS.some(function (f) { return f.id === raw.symbology; }) ? raw.symbology : 'CODE128';
       var serial = raw.serial || {};

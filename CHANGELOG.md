@@ -2,6 +2,12 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.2.19 — 2026-12-03
+
+- **Digit spacing control**: next to the X/Y offsets the barcode inspector now has a
+  "Digit spacing" field (mm). It changes the gap between digits, so the EAN-13/UPC-A number can
+  be spread wider or compressed. Works for Code 128 / Code 39 captions too.
+
 ## 0.2.18 — 2026-12-03
 
 - **Barcode text size is editable again**: EAN-13 / UPC-A digits no longer auto-scale to the

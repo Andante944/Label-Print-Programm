@@ -105,6 +105,8 @@
     'designer.elements': { ru: '{n} эл.', en: '{n} items' },
     'designer.size': { ru: '{w} × {h} мм', en: '{w} × {h} mm' },
     'designer.selectedCount': { ru: 'Выбрано: {n}', en: '{n} selected' },
+    'barcode.offsetX': { ru: 'Сдвиг цифр X', en: 'Digits offset X' },
+    'barcode.offsetY': { ru: 'Сдвиг цифр Y', en: 'Digits offset Y' },
 
     /* --- Table formats --------------------------------------------- */
     'format.text': { ru: 'текст', en: 'text' },

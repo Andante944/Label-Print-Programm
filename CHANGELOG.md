@@ -2,6 +2,12 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.2.13 — 2026-12-03
+
+- **Barcode digits can be moved separately**: the barcode inspector now has "Digits offset X"
+  and "Digits offset Y" in millimetres. Move the EAN-13/UPC-A number left/right or up/down
+  (for example, closer to the bars or below the barcode). Works for Code 128/39 captions too.
+
 ## 0.2.12 — 2026-12-03
 
 - EAN-13 / UPC-A digits got a small gap above and below, so they no longer touch the bars or the

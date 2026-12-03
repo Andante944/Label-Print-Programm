@@ -151,10 +151,13 @@
     var isEan = el.symbology === 'EAN13' || el.symbology === 'UPC';
     var textMm = (el.textSizePt || 6) * 25.4 / 72;
     var band = isEan ? U.clamp(textMm / Math.max(1, el.h), 0.14, 0.3) : 0;
+    var offsetX = units.len(el.textOffsetXMm || 0);
+    var offsetY = units.len(el.textOffsetYMm || 0);
     if (isEan) {
       host.style.paddingLeft = '8%';
       host.style.paddingRight = '8%';
       host.style.boxSizing = 'border-box';
+      host.style.overflow = 'visible';
     }
     try {
       var svg = R.barcodeSvg(value, el.symbology, isEan ? {
@@ -195,6 +198,7 @@
       digits.style.bottom = '0';
       digits.style.height = (band * 100) + '%';
       digits.style.pointerEvents = 'none';
+      digits.style.transform = 'translate(' + offsetX + ', ' + offsetY + ')';
       var bandLen = units.len(band * el.h);
       var parts = M.barcodeText(el.symbology, value).split(' ').filter(function (part) { return part; });
       var spots = el.symbology === 'UPC' ? [4, 28.3, 69.9, 96] : [4, 29.2, 70.8];
@@ -226,6 +230,7 @@
       caption.style.overflow = 'hidden';
       caption.style.color = el.lineColor || '#000000';
       caption.style.marginTop = units.len(0.1);
+      caption.style.transform = 'translate(' + offsetX + ', ' + offsetY + ')';
       node.appendChild(caption);
     }
     return node;

@@ -336,6 +336,10 @@
       status +
       '<div class="insp-row"><label>Подпись</label><label class="check"><input type="checkbox" data-scope="element" data-prop="showText"' + (el.showText ? ' checked' : '') + '><span>Показывать текст</span></label></div>' +
       '<div class="insp-row"><label>Размер текст</label><div class="unit-input"><input class="input" type="number" step="0.5" min="3" max="40" value="' + esc(el.textSizePt) + '" data-scope="element" data-prop="textSizePt" data-type="number"><span class="unit">pt</span></div></div>' +
+      '<div class="insp-2col" style="margin-bottom:7px">' +
+      numBox(SP.i18n.t('barcode.offsetX'), 'element', 'textOffsetXMm', el.textOffsetXMm, 0.1, 'мм', 'min="-30" max="30"') +
+      numBox(SP.i18n.t('barcode.offsetY'), 'element', 'textOffsetYMm', el.textOffsetYMm, 0.1, 'мм', 'min="-30" max="30"') +
+      '</div>' +
       colorRow('Цвет', 'element', 'lineColor', el.lineColor) +
       colorRow('Фон', 'element', 'background', el.background || '#ffffff') +
       '<div class="hint">EAN-13: 12–13 цифр. UPC-A: 11–12 цифр. Code 128: любые символы.</div>' +

@@ -62,23 +62,29 @@
     return svg;
   };
 
-  R.barcodeSvg = function (value, symbology) {
+  R.barcodeSvg = function (value, symbology, options) {
     if (typeof global.JsBarcode !== 'function') {
       throw new Error('Библиотека штрихкодов не загружена');
     }
     var text = String(value == null ? '' : value).trim();
     if (!text) throw new Error('Пустое значение');
+    var opts = options || {};
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    var config = {
+      format: symbology || 'CODE128',
+      width: 2,
+      height: opts.barHeight || 80,
+      displayValue: false,
+      margin: 0,
+      background: 'transparent',
+      lineColor: '#000000'
+    };
+    if (opts.fontSize) {
+      config.fontSize = opts.fontSize;
+      config.textMargin = 0;
+    }
     try {
-      global.JsBarcode(svg, text, {
-        format: symbology || 'CODE128',
-        width: 2,
-        height: 80,
-        displayValue: false,
-        margin: 0,
-        background: 'transparent',
-        lineColor: '#000000'
-      });
+      global.JsBarcode(svg, text, config);
     } catch (err) {
       var hints = {
         EAN13: 'для EAN-13 нужно 12 или 13 цифр',
@@ -142,8 +148,19 @@
     host.style.overflow = 'hidden';
 
     var value = M.resolve(el.value, values);
+    var isEan = el.symbology === 'EAN13' || el.symbology === 'UPC';
+    var textMm = (el.textSizePt || 6) * 25.4 / 72;
+    var band = isEan ? U.clamp(textMm / Math.max(1, el.h), 0.14, 0.3) : 0;
+    if (isEan) {
+      host.style.paddingLeft = '8%';
+      host.style.paddingRight = '8%';
+      host.style.boxSizing = 'border-box';
+    }
     try {
-      var svg = R.barcodeSvg(value, el.symbology);
+      var svg = R.barcodeSvg(value, el.symbology, isEan ? {
+        barHeight: 80 * (1 - band),
+        fontSize: 80 * band
+      } : null);
       svg.querySelectorAll('rect, path').forEach(function (shape) {
         if (shape.getAttribute('fill') !== 'transparent') shape.setAttribute('fill', el.lineColor || '#000000');
       });
@@ -169,7 +186,35 @@
     }
     node.appendChild(host);
 
-    if (el.showText) {
+    if (el.showText && isEan) {
+      var digits = document.createElement('div');
+      digits.className = 'sp-barcode-digits';
+      digits.style.position = 'absolute';
+      digits.style.left = '0';
+      digits.style.right = '0';
+      digits.style.bottom = '0';
+      digits.style.height = (band * 100) + '%';
+      digits.style.pointerEvents = 'none';
+      var bandLen = units.len(band * el.h);
+      var parts = M.barcodeText(el.symbology, value).split(' ').filter(function (part) { return part; });
+      var spots = el.symbology === 'UPC' ? [4, 28.3, 69.9, 96] : [4, 29.2, 70.8];
+      var fontPt = Math.min(el.textSizePt || 6, band * el.h * 0.92 * 72 / 25.4);
+      parts.forEach(function (part, index) {
+        var span = document.createElement('span');
+        span.textContent = part;
+        span.style.position = 'absolute';
+        span.style.left = (spots[index] == null ? 50 : spots[index]) + '%';
+        span.style.top = '0';
+        span.style.transform = 'translateX(-50%)';
+        span.style.fontFamily = 'Arial, sans-serif';
+        span.style.fontSize = units.font(fontPt);
+        span.style.lineHeight = bandLen;
+        span.style.color = el.lineColor || '#000000';
+        span.style.whiteSpace = 'nowrap';
+        digits.appendChild(span);
+      });
+      host.appendChild(digits);
+    } else if (el.showText) {
       var caption = document.createElement('div');
       caption.textContent = M.barcodeText(el.symbology, value);
       caption.style.flex = '0 0 auto';

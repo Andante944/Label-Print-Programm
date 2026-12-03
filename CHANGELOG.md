@@ -2,6 +2,13 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.2.10 — 2026-12-03
+
+- **EAN-13 / UPC-A digits now sit inside the symbol**: the bars are shortened, the guard bars
+  extend down, and the number is placed between them (first digit in the left quiet zone, six
+  digits under each half). The digits no longer hang below the barcode.
+- Quiet zones added on both sides of EAN-13/UPC-A, as required by the standard.
+
 ## 0.2.9 — 2026-12-03
 
 - **New template asks what you print first**: "Этикетка в рулоне" or "Лист A4", then shows only

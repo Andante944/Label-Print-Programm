@@ -2,6 +2,15 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.3.1 — 2026-12-09
+
+- **Drag & drop images and PDF**: drop a JPG, PNG, WebP, GIF, BMP or SVG file onto the window
+  and it is added to the current label as an image element, centred and fitted to 60 % of the
+  label while keeping its aspect ratio.
+- **PDF**: the first page is rendered (PDF.js) and added as an image element.
+- Fixed element geometry when adding a new element with explicit position and size.
+- Added the PDF.js library (Apache-2.0) for offline PDF rendering.
+
 ## 0.3.0 — 2026-12-03
 
 - **Excel and CSV import wizard** (button **Import** on Data & print):

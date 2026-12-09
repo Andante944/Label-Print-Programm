@@ -339,7 +339,9 @@
       line: { x: 3, y: Math.max(1, t.heightMm / 2), w: Math.max(8, t.widthMm - 6), h: 0.4 },
       table: { x: 3, y: 3, w: Math.max(12, t.widthMm - 6), h: Math.min(24, Math.max(10, t.heightMm - 6)) }
     }[type] || {};
-    Object.assign(el, defaults);
+    Object.keys(defaults).forEach(function (key) {
+      if (!patch || patch[key] == null) el[key] = defaults[key];
+    });
     el.x = U.round(U.clamp(el.x, -50, t.widthMm - 1), 2);
     el.y = U.round(U.clamp(el.y, -50, t.heightMm - 1), 2);
     mutate(function (tpl) { tpl.elements.push(el); });

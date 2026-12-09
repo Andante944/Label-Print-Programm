@@ -1163,15 +1163,34 @@ function registerTemplateFileIpc() {  ipcMain.handle('template:open-dialog', asy
     return value;
   });
 
+  ipcMain.handle('file:read-binary', async (event, filePath) => {
+    try {
+      const buffer = await fs.promises.readFile(filePath);
+      return {
+        ok: true,
+        name: path.basename(filePath),
+        ext: path.extname(filePath).slice(1).toLowerCase(),
+        data: buffer.toString('base64')
+      };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
   ipcMain.on('files:dropped', (event, paths) => {
     if (!Array.isArray(paths) || !mainWindow || mainWindow.isDestroyed()) return;
-    const supported = paths.filter(function (value) { return typeof value === 'string'; })
-      .find(function (value) { return /\.(sticker|json|btw)$/i.test(value); });
-    if (supported) {
-      mainWindow.webContents.send('app:open-file', supported);
-    } else {
-      mainWindow.webContents.send('app:open-error', 'Поддерживаются файлы .sticker, .json и .btw');
+    const list = paths.filter(function (value) { return typeof value === 'string'; });
+    const templateFile = list.find(function (value) { return /\.(sticker|json|btw)$/i.test(value); });
+    if (templateFile) {
+      mainWindow.webContents.send('app:open-file', templateFile);
+      return;
     }
+    const mediaFile = list.find(function (value) { return /\.(jpe?g|png|webp|gif|bmp|svg|pdf)$/i.test(value); });
+    if (mediaFile) {
+      mainWindow.webContents.send('app:add-file', mediaFile);
+      return;
+    }
+    mainWindow.webContents.send('app:open-error', 'Поддерживаются .sticker, .json, .btw, изображения (JPG, PNG, WebP, SVG) и PDF');
   });
 }
 
@@ -1930,6 +1949,37 @@ async function runSmoke(win) {
     errors.push('table-editor: ' + err.message);
   }
 
+  let fileImport = null;
+  try {
+    const iconPath = path.join(APP_ROOT, 'build', 'icon.png');
+    const pdfPath = path.join(outDir, 'thermal.pdf');
+    const before = await win.webContents.executeJavaScript("document.querySelectorAll('.sp-el-image').length");
+    await win.webContents.executeJavaScript(`SP.fileImport.addFromPath(${JSON.stringify(iconPath)})`);
+    await delay(400);
+    const afterIcon = await win.webContents.executeJavaScript("document.querySelectorAll('.sp-el-image').length");
+    await win.webContents.executeJavaScript(`SP.fileImport.addFromPath(${JSON.stringify(pdfPath)})`);
+    await delay(900);
+    const data = await win.webContents.executeJavaScript(`(() => {
+      const els = SP.store.active().elements.filter((e) => e.type === 'image');
+      return {
+        count: els.length,
+        ratios: els.map((e) => Math.round((e.w / e.h) * 100) / 100),
+        png: els.map((e) => e.src.slice(0, 15))
+      };
+    })()`);
+    fileImport = {
+      before,
+      afterIcon,
+      count: data.count,
+      ratios: data.ratios,
+      png: data.png,
+      ok: afterIcon >= before + 1 && data.count >= 2 && data.ratios.some(function (r) { return r > 1.2; })
+    };
+    if (!fileImport.ok) errors.push('file-import: ' + JSON.stringify(fileImport));
+  } catch (err) {
+    errors.push('file-import: ' + err.message);
+  }
+
   const summary = {
     renderer: report,
     thermal,
@@ -1939,6 +1989,7 @@ async function runSmoke(win) {
     updates,
     richFormat,
     tableLayout,
+    fileImport,
     pageSetup,
     mouse,
     barcodeDrag,
@@ -1965,6 +2016,7 @@ async function runSmoke(win) {
     updates.ok &&
     richFormat.ok &&
     tableLayout && /0\.7fr/.test(tableLayout.grid) && tableLayout.grips >= 2 &&
+    fileImport && fileImport.ok &&
     pageSetup.ok &&
     rotation.ok &&
     errors.length === 0;

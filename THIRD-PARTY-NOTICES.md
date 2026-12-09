@@ -66,3 +66,9 @@ MIT License. Полный текст лицензии поставляется �
 https://sheetjs.com/
 
 Apache License 2.0. Full license text: app/vendor/xlsx.LICENSE
+
+## PDF.js (pdfjs-dist)
+
+https://mozilla.github.io/pdf.js/
+
+Apache License 2.0. Full license text: app/vendor/pdf.LICENSE

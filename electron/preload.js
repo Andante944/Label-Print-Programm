@@ -59,6 +59,10 @@ contextBridge.exposeInMainWorld('desktop', {
   saveTemplateFile: (payload, name) => ipcRenderer.invoke('template:save-as', { payload, name }),
   saveTextFile: (text, name) => ipcRenderer.invoke('text:save', { text, name }),
   showItemInFolder: (filePath) => ipcRenderer.invoke('shell:show-item', filePath),
+  readBinaryFile: (filePath) => ipcRenderer.invoke('file:read-binary', filePath),
+  onAddFile: (callback) => {
+    ipcRenderer.on('app:add-file', (event, filePath) => callback(filePath));
+  },
   takeOpenFile: () => ipcRenderer.invoke('app:take-open-file'),
   onOpenFile: (callback) => {
     ipcRenderer.on('app:open-file', (event, filePath) => callback(filePath));

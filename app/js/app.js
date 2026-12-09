@@ -248,6 +248,7 @@
     SP.print.init();
     SP.pageSetup.init();
     SP.updates.init();
+    if (SP.fileImport) SP.fileImport.init();
     initTabs();
     initTopActions();
     initSaveState();

@@ -44,7 +44,9 @@ account or internet connection is required.
 - **Templates:** create, duplicate, rename, import/export `.sticker`, open with `Ctrl+O`.
 - **Open, view and extract text from BarTender `.btw`** files: embedded preview as an underlay,
   text strings with copy and “Save as TXT”.
-- **File drag & drop:** drop `.btw`, `.sticker` or `.json` onto the window.
+- **File drag & drop:** drop `.btw`, `.sticker` or `.json` onto the window, or drop a
+  **JPG/PNG/WebP/SVG image** / **PDF** to add it to the current label (the first PDF page becomes
+  an image element).
 - **Automatic updates:** check an update source, verify SHA-256 and install with one click.
 - **Russian / English UI** with a language switch (default Russian).
 - **Local data only** — no cloud, no telemetry.
@@ -54,8 +56,8 @@ account or internet connection is required.
 Download the latest installer from
 [GitHub Releases](https://github.com/Andante944/label-print-programm/releases/latest).
 
-- **`StickerPrint-Setup-0.3.0.exe`** — Windows installer.
-- **`StickerPrint-Portable-0.3.0.exe`** — portable build, no installation.
+- **`StickerPrint-Setup-0.3.1.exe`** — Windows installer.
+- **`StickerPrint-Portable-0.3.1.exe`** — portable build, no installation.
 
 The installer:
 
@@ -267,8 +269,8 @@ npm run dist
 
 Output:
 
-- `dist\StickerPrint-Setup-0.3.0.exe`
-- `dist\StickerPrint-Portable-0.3.0.exe`
+- `dist\StickerPrint-Setup-0.3.1.exe`
+- `dist\StickerPrint-Portable-0.3.1.exe`
 
 Prepare an update folder:
 
@@ -292,7 +294,7 @@ to `smoke\`.
 ```
 electron/      main process, silent printing, PDF, storage, updates
 app/           renderer: UI, designer, inspector, data, print, i18n
-  vendor/      JsBarcode, qrcode-generator (MIT), SheetJS xlsx (Apache-2.0)
+  vendor/      JsBarcode, qrcode-generator (MIT), SheetJS xlsx (Apache-2.0), PDF.js (Apache-2.0)
 build/         application icons
 scripts/       check, update manifest generator
 ```
@@ -312,6 +314,7 @@ scripts/       check, update manifest generator
 - [JsBarcode](https://github.com/lindell/JsBarcode) — MIT
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) — MIT
 - [SheetJS (xlsx)](https://sheetjs.com/) — Apache-2.0
+- [PDF.js](https://mozilla.github.io/pdf.js/) — Apache-2.0
 - Electron — MIT
 
 See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

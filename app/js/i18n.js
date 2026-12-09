@@ -64,7 +64,7 @@
 
     /* --- Drop overlay ---------------------------------------------- */
     'drop.title': { ru: 'Отпустите файл', en: 'Drop the file' },
-    'drop.subtitle': { ru: 'Поддерживаются .btw (BarTender), .sticker и .json', en: 'Supported: .btw (BarTender), .sticker and .json' },
+    'drop.subtitle': { ru: 'Поддерживаются .btw (BarTender), .sticker, .json, изображения (JPG/PNG) и PDF', en: 'Supported: .btw (BarTender), .sticker, .json, images (JPG/PNG) and PDF' },
 
     /* --- Generic buttons ------------------------------------------- */
     'btn.cancel': { ru: 'Отмена', en: 'Cancel' },
@@ -768,7 +768,8 @@
     'Библиотека Excel не загружена': 'The Excel library is not loaded',
     'Не удалось прочитать файл': 'Could not read the file',
     'Не удалось распознать CSV': 'Could not parse the CSV',
-    'Вставьте CSV с данными': 'Paste CSV data'
+    'Вставьте CSV с данными': 'Paste CSV data',
+    'Поддерживаются .sticker, .json, .btw, изображения (JPG, PNG, WebP, SVG) и PDF': 'Supported: .sticker, .json, .btw, images (JPG, PNG, WebP, SVG) and PDF'
   };
 
   /* Explicit patterns for composite dynamic strings (RU source → EN). */

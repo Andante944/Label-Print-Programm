@@ -273,6 +273,9 @@
     });
     var initialHtml = el.html && el.html.trim() ? el.html : esc(el.text || '');
     return section('Текст',
+      '<div class="insp-actions" style="margin-bottom:7px">' +
+      '<button type="button" class="btn btn-soft" data-action="edit-text">Редактировать текст…</button>' +
+      '</div>' +
       '<div class="insp-row stack"><label>Содержимое</label>' +
       '<div class="rich-toolbar">' +
       '<button type="button" class="rich-btn" data-rich-cmd="bold" title="Жирный (выделенный фрагмент)"><b>B</b></button>' +
@@ -698,6 +701,9 @@
       case 'page-setup':
         if (SP.pageSetup) SP.pageSetup.open();
         break;
+      case 'edit-text':
+        if (el && el.type === 'text') openTextEditor(el);
+        break;
       case 'edit-table':
         if (el && el.type === 'table') openTableEditor(el);
         break;
@@ -900,6 +906,113 @@
     saveRichHtml(editor);
     rememberRichSelection();
     return true;
+  }
+
+  function openTextEditor(el) {
+    if (!el || el.type !== 'text') return;
+    var initialHtml = el.html && el.html.trim() ? el.html : esc(el.text || '');
+    var body = document.createElement('div');
+    body.className = 'text-editor-wrap';
+    body.innerHTML =
+      '<div class="rich-toolbar">' +
+      '<button type="button" class="rich-btn" data-txt-cmd="bold" title="Жирный"><b>B</b></button>' +
+      '<button type="button" class="rich-btn" data-txt-cmd="italic" title="Курсив"><i>I</i></button>' +
+      '<button type="button" class="rich-btn" data-txt-cmd="underline" title="Подчёркнутый"><u>U</u></button>' +
+      '<button type="button" class="rich-btn" data-txt-cmd="strikeThrough" title="Зачёркнутый"><s>S</s></button>' +
+      '<label class="rich-color" title="Цвет выделенного текста"><input type="color" data-txt-color value="' + esc(el.color || '#111111') + '"><span>A</span></label>' +
+      '<button type="button" class="rich-clear" data-txt-cmd="removeFormat" title="Убрать форматирование">Tx</button>' +
+      '<span class="hint" style="margin:0 0 0 auto">Ctrl+Shift+V — вставить без форматирования</span>' +
+      '</div>' +
+      '<div class="rich-editor text-modal-editor" contenteditable="true" spellcheck="false">' + initialHtml + '</div>' +
+      '<div class="hint" style="margin-top:6px">Выделите слова и нажмите B / I / U / S или выберите цвет. Вставка из Word сохраняет жирный, курсив, подчёркивание и цвет; пустые абзацы убираются.</div>';
+
+    var editor = body.querySelector('.text-modal-editor');
+    var savedRange = null;
+
+    function saveRange() {
+      var selection = window.getSelection();
+      if (!selection || !selection.rangeCount) return;
+      var range = selection.getRangeAt(0);
+      if (editor.contains(range.commonAncestorContainer)) savedRange = range.cloneRange();
+    }
+
+    function restoreRange() {
+      editor.focus();
+      if (!savedRange) return;
+      var selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(savedRange);
+    }
+
+    editor.addEventListener('keyup', saveRange);
+    editor.addEventListener('mouseup', saveRange);
+    editor.addEventListener('blur', saveRange);
+    document.addEventListener('selectionchange', saveRange);
+
+    body.querySelector('.rich-toolbar').addEventListener('mousedown', function (event) {
+      if (U.closest(event.target, '[data-txt-cmd], .rich-color')) event.preventDefault();
+    });
+
+    body.addEventListener('click', function (event) {
+      var button = U.closest(event.target, '[data-txt-cmd]');
+      if (!button) return;
+      restoreRange();
+      document.execCommand(button.dataset.txtCmd, false, null);
+      saveRange();
+    });
+
+    var colorInput = body.querySelector('[data-txt-color]');
+    colorInput.addEventListener('input', function () {
+      var selection = window.getSelection();
+      if (!savedRange || !selection || !selection.rangeCount) return;
+      restoreRange();
+      document.execCommand('foreColor', false, colorInput.value);
+      saveRange();
+    });
+
+    editor.addEventListener('paste', function (event) {
+      event.preventDefault();
+      var data = event.clipboardData || window.clipboardData;
+      var plain = data.getData('text/plain').replace(/^(?:\r?\n)+/, '').replace(/(?:\r?\n)+$/, '');
+      var html = data.getData('text/html');
+      var plainOnly = event.shiftKey && (event.ctrlKey || event.metaKey);
+      if (!plainOnly && html) {
+        var rich = U.clipboardHtmlToRich(html);
+        if (rich && U.htmlToText(rich).trim()) {
+          try {
+            document.execCommand('insertHTML', false, rich);
+            saveRange();
+            return;
+          } catch (err) { /* fall back to plain text */ }
+        }
+      }
+      document.execCommand('insertText', false, plain);
+      saveRange();
+    });
+
+    ui.modal({
+      title: 'Редактировать текст',
+      width: 'ps-wide',
+      body: body,
+      actions: [
+        { label: 'Отмена' },
+        {
+          label: 'Применить',
+          kind: 'primary',
+          onClick: function (close) {
+            var clean = U.sanitizeRichHtml(editor.innerHTML);
+            var text = U.htmlToText(clean);
+            store.updateElement(el.id, { html: text.trim() ? clean : '', text: text });
+            render();
+            ui.toast('Текст обновлён', 'ok');
+            close();
+          }
+        }
+      ],
+      onClose: function () {
+        document.removeEventListener('selectionchange', saveRange);
+      }
+    });
   }
 
   function openTableEditor(el) {

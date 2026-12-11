@@ -47,7 +47,12 @@
 
     function walk(parent) {
       Array.prototype.slice.call(parent.childNodes).forEach(function (node) {
-        if (node.nodeType === 3) return;
+        if (node.nodeType === 3) {
+          var rawText = node.nodeValue || '';
+          var normalized = rawText.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
+          node.nodeValue = normalized.trim() ? normalized : ' ';
+          return;
+        }
         if (node.nodeType !== 1) { node.remove(); return; }
         var tag = node.tagName;
         if (dropped.test(tag)) { node.remove(); return; }
@@ -99,10 +104,11 @@
 
     walk(template.content);
     var cleaned = template.innerHTML
+      .replace(/\s+/g, ' ')
+      .replace(/\s*(<br\s*\/?>)\s*/gi, '$1')
+      .replace(/(?:<br\s*\/?>){3,}/gi, '<br><br>')
       .replace(/^(?:\s|&nbsp;|<br\s*\/?>)+/i, '')
-      .replace(/(?:\s|&nbsp;|<br\s*\/?>)+$/i, '')
-      .replace(/<br\s*\/?>\s*&nbsp;\s*<br\s*\/?>/gi, '<br>')
-      .replace(/(?:<br\s*\/?>\s*){3,}/gi, '<br><br>');
+      .replace(/(?:\s|&nbsp;|<br\s*\/?>)+$/i, '');
     return U.sanitizeRichHtml(cleaned);
   };
 

@@ -2,6 +2,14 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.3.4 — 2026-12-09
+
+- **Large text editor**: the text inspector has a new **Edit text…** button that opens a big
+  modal editor with B / I / U / S, colour, "clear formatting", Word paste and plain paste.
+- **No more blank gaps after Word paste**: line breaks and indentation from Word HTML are
+  normalised, empty paragraphs removed, so long pasted text renders without extra blank lines.
+- The inline editor stays for quick edits; the modal is for large text.
+
 ## 0.3.3 — 2026-12-09
 
 - Fixed the large empty space at the top after pasting from Word: empty Word paragraphs and

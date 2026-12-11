@@ -769,7 +769,10 @@
     'Не удалось прочитать файл': 'Could not read the file',
     'Не удалось распознать CSV': 'Could not parse the CSV',
     'Вставьте CSV с данными': 'Paste CSV data',
-    'Поддерживаются .sticker, .json, .btw, изображения (JPG, PNG, WebP, SVG) и PDF': 'Supported: .sticker, .json, .btw, images (JPG, PNG, WebP, SVG) and PDF'
+    'Поддерживаются .sticker, .json, .btw, изображения (JPG, PNG, WebP, SVG) и PDF': 'Supported: .sticker, .json, .btw, images (JPG, PNG, WebP, SVG) and PDF',
+    'Редактировать текст…': 'Edit text…',
+    'Редактировать текст': 'Edit text',
+    'Текст обновлён': 'Text updated'
   };
 
   /* Explicit patterns for composite dynamic strings (RU source → EN). */

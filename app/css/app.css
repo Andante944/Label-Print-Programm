@@ -1170,6 +1170,15 @@ svg { display: block; }
   max-height: 520px;
 }
 
+.text-editor-wrap { display: flex; flex-direction: column; gap: 6px; }
+
+.text-modal-editor {
+  min-height: 340px;
+  max-height: 62vh;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .rich-btn.is-active {
   background: #e9effd;
   border-color: #c8d8fa;

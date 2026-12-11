@@ -2,6 +2,14 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.3.7 — 2026-12-09
+
+- **In-place text toolbar now has font family and font size**, next to B / I / U and colour.
+- **The text block grows immediately** when text no longer fits: after paste, after changing the
+  font or size, and while typing. The whole text is visible at once.
+- The same auto-fit runs after pasting in the inspector editor and after applying the large text
+  editor.
+
 ## 0.3.6 — 2026-12-09
 
 - Fixed the in-place editor: typing and formatting now apply to the text content itself, so

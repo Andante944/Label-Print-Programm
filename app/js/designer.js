@@ -679,6 +679,32 @@
     selection.addRange(inlineEdit.savedRange);
   }
 
+  function inlineGrow() {
+    if (!inlineEdit) return;
+    var need = inlineEdit.content.scrollHeight;
+    var nodeHeight = inlineEdit.node.getBoundingClientRect().height;
+    if (need > nodeHeight + 1) {
+      var mm = need / pxPerMm;
+      var el = inlineEdit.el;
+      el.h = U.round(Math.max(el.h, mm + 0.3), 1);
+      inlineEdit.node.style.height = (el.h * pxPerMm) + 'px';
+      store.updateElement(el.id, { h: el.h }, { coalesce: 'inline-grow' });
+    }
+  }
+
+  function inlineApplyFont(patch) {
+    if (!inlineEdit) return;
+    var el = inlineEdit.el;
+    store.updateElement(el.id, patch, { coalesce: 'inline-font' });
+    if (patch.fontFamily) {
+      inlineEdit.node.style.fontFamily = '"' + patch.fontFamily + '", Arial, sans-serif';
+    }
+    if (patch.fontSizePt != null) {
+      inlineEdit.node.style.fontSize = (patch.fontSizePt * 96 / 72 * scale) + 'px';
+    }
+    inlineGrow();
+  }
+
   function finishInlineEdit(save) {
     if (!inlineEdit) return;
     var state = inlineEdit;
@@ -731,12 +757,14 @@
         try {
           document.execCommand('insertHTML', false, rich);
           inlineSaveRange();
+          inlineGrow();
           return;
         } catch (err) { /* fall back to plain text */ }
       }
     }
     document.execCommand('insertText', false, plain);
     inlineSaveRange();
+    inlineGrow();
   }
 
   function startInlineEdit(el, node) {
@@ -768,6 +796,13 @@
       '<button type="button" class="rich-btn" data-ie-cmd="bold" title="Жирный"><b>B</b></button>' +
       '<button type="button" class="rich-btn" data-ie-cmd="italic" title="Курсив"><i>I</i></button>' +
       '<button type="button" class="rich-btn" data-ie-cmd="underline" title="Подчёркнутый"><u>U</u></button>' +
+      '<select class="select inline-font" data-ie-font title="Гарнитура шрифта">' +
+      M.FONTS.map(function (font) {
+        return '<option value="' + U.escapeHtml(font.id) + '"' + (font.id === el.fontFamily ? ' selected' : '') + '>' + U.escapeHtml(font.name) + '</option>';
+      }).join('') +
+      '</select>' +
+      '<input class="input inline-size" type="number" min="3" max="300" step="0.5" value="' + U.escapeHtml(el.fontSizePt) + '" data-ie-size title="Размер шрифта, pt">' +
+      '<span class="inline-unit">pt</span>' +
       '<label class="rich-color" title="Цвет выделенного текста"><input type="color" data-ie-color value="#c00000"><span>A</span></label>' +
       '<button type="button" class="rich-clear" data-ie-clear="1" title="Убрать форматирование">Tx</button>' +
       '<button type="button" class="btn btn-primary inline-edit-done" data-ie-done="1">Готово</button>';
@@ -776,7 +811,20 @@
     bar.style.left = left + 'px';
     bar.style.top = top + 'px';
     stage.appendChild(bar);
+    if (left + bar.offsetWidth > stage.offsetWidth - 4) {
+      bar.style.left = Math.max(4, stage.offsetWidth - bar.offsetWidth - 4) + 'px';
+    }
     inlineEdit.bar = bar;
+
+    var fontSelect = bar.querySelector('[data-ie-font]');
+    fontSelect.addEventListener('change', function () {
+      inlineApplyFont({ fontFamily: fontSelect.value });
+    });
+    var sizeInput = bar.querySelector('[data-ie-size]');
+    sizeInput.addEventListener('input', function () {
+      var value = U.clamp(U.number(sizeInput.value, el.fontSizePt), 3, 300);
+      inlineApplyFont({ fontSizePt: value });
+    });
 
     bar.addEventListener('mousedown', function (event) {
       if (U.closest(event.target, '[data-ie-cmd], [data-ie-clear]')) event.preventDefault();
@@ -807,9 +855,27 @@
     content.addEventListener('paste', onInlinePaste);
     content.addEventListener('keydown', onInlineKey);
     content.addEventListener('keyup', inlineSaveRange);
+    content.addEventListener('keyup', inlineGrow);
     content.addEventListener('mouseup', inlineSaveRange);
     document.addEventListener('selectionchange', inlineSaveRange);
     document.addEventListener('pointerdown', onInlineOutside, true);
+  }
+
+  function growTextToFit(id) {
+    requestAnimationFrame(function () {
+      if (!stage) return;
+      var node = elementNode(id);
+      if (!node) return;
+      var content = node.querySelector(':scope > div');
+      if (!content) return;
+      var need = content.scrollHeight;
+      var heightPx = node.getBoundingClientRect().height;
+      if (need <= heightPx + 1) return;
+      var el = store.active().elements.filter(function (item) { return item.id === id; })[0];
+      if (!el) return;
+      el.h = U.round(Math.max(el.h, need / pxPerMm + 0.3), 1);
+      store.updateElement(id, { h: el.h });
+    });
   }
 
   function onStageDoubleClick(event) {
@@ -946,6 +1012,7 @@
     rotation: rotation,
     startInlineEdit: startInlineEdit,
     finishInlineEdit: finishInlineEdit,
+    growTextToFit: growTextToFit,
     syncZoomSelect: syncZoomSelect,
     focusCanvas: function () {
       if (stage) stage.focus({ preventScroll: true });

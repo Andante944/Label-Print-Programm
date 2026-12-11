@@ -780,6 +780,28 @@ svg { display: block; }
 
 .inline-edit-done { height: 26px; padding: 0 10px; font-size: 11.5px; }
 
+.inline-edit-bar { flex-wrap: wrap; max-width: 560px; }
+
+.inline-edit-bar .inline-font {
+  width: 108px;
+  height: 26px;
+  padding: 0 4px;
+  font-size: 11px;
+}
+
+.inline-edit-bar .inline-size {
+  width: 58px;
+  height: 26px;
+  padding: 0 4px;
+  font-size: 11.5px;
+}
+
+.inline-unit { font-size: 10.5px; color: #6a7382; }
+
+.text-editor-wrap .rich-toolbar { flex-wrap: wrap; }
+.text-editor-wrap .inline-font { width: 110px; }
+.text-editor-wrap .inline-size { width: 58px; }
+
 .sel-item {
   position: absolute;
   border: 1px dashed rgba(37, 99, 235, 0.65);

@@ -29,7 +29,7 @@ account or internet connection is required.
 - **Large text editor:** a full-size modal with B / I / U / S, colour and "clear formatting" for
   long texts.
 - **In-place text editing:** double-click a text block on the canvas to type directly, with a
-  floating B / I / U / colour toolbar.
+  floating B / I / U / colour toolbar, font family and font size.
 - **Data fields** with formatting: text, number, price, date. Insert `{{name}}`, `{{price}}`,
   `{{date}}`, `{{counter}}`, `{{serial}}` into text, barcodes and table cells.
 - **Excel and CSV import** with sheet selection, header row, interactive column mapping to label
@@ -62,8 +62,8 @@ account or internet connection is required.
 Download the latest installer from
 [GitHub Releases](https://github.com/Andante944/label-print-programm/releases/latest).
 
-- **`StickerPrint-Setup-0.3.6.exe`** — Windows installer.
-- **`StickerPrint-Portable-0.3.6.exe`** — portable build, no installation.
+- **`StickerPrint-Setup-0.3.7.exe`** — Windows installer.
+- **`StickerPrint-Portable-0.3.7.exe`** — portable build, no installation.
 
 The installer:
 
@@ -278,8 +278,8 @@ npm run dist
 
 Output:
 
-- `dist\StickerPrint-Setup-0.3.6.exe`
-- `dist\StickerPrint-Portable-0.3.6.exe`
+- `dist\StickerPrint-Setup-0.3.7.exe`
+- `dist\StickerPrint-Portable-0.3.7.exe`
 
 Prepare an update folder:
 

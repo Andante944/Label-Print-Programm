@@ -919,6 +919,13 @@
       '<button type="button" class="rich-btn" data-txt-cmd="italic" title="Курсив"><i>I</i></button>' +
       '<button type="button" class="rich-btn" data-txt-cmd="underline" title="Подчёркнутый"><u>U</u></button>' +
       '<button type="button" class="rich-btn" data-txt-cmd="strikeThrough" title="Зачёркнутый"><s>S</s></button>' +
+      '<select class="select inline-font" data-txt-font title="Гарнитура шрифта">' +
+      M.FONTS.map(function (font) {
+        return '<option value="' + U.escapeHtml(font.id) + '"' + (font.id === el.fontFamily ? ' selected' : '') + '>' + U.escapeHtml(font.name) + '</option>';
+      }).join('') +
+      '</select>' +
+      '<input class="input inline-size" type="number" min="3" max="300" step="0.5" value="' + U.escapeHtml(el.fontSizePt) + '" data-txt-size title="Размер шрифта, pt">' +
+      '<span class="inline-unit">pt</span>' +
       '<label class="rich-color" title="Цвет выделенного текста"><input type="color" data-txt-color value="' + esc(el.color || '#111111') + '"><span>A</span></label>' +
       '<button type="button" class="rich-clear" data-txt-cmd="removeFormat" title="Убрать форматирование">Tx</button>' +
       '<span class="hint" style="margin:0 0 0 auto">Ctrl+Shift+V — вставить без форматирования</span>' +
@@ -928,6 +935,18 @@
 
     var editor = body.querySelector('.text-modal-editor');
     var savedRange = null;
+
+    var modalFont = body.querySelector('[data-txt-font]');
+    modalFont.addEventListener('change', function () {
+      store.updateElement(el.id, { fontFamily: modalFont.value });
+      editor.style.fontFamily = '"' + modalFont.value + '", Arial, sans-serif';
+    });
+    var modalSize = body.querySelector('[data-txt-size]');
+    modalSize.addEventListener('input', function () {
+      var value = U.clamp(U.number(modalSize.value, el.fontSizePt), 3, 300);
+      store.updateElement(el.id, { fontSizePt: value }, { coalesce: 'modal-size' });
+      editor.style.fontSize = value + 'pt';
+    });
 
     function saveRange() {
       var selection = window.getSelection();
@@ -1004,6 +1023,7 @@
             var text = U.htmlToText(clean);
             store.updateElement(el.id, { html: text.trim() ? clean : '', text: text });
             render();
+            if (SP.designer && SP.designer.growTextToFit) SP.designer.growTextToFit(el.id);
             ui.toast('Текст обновлён', 'ok');
             close();
           }
@@ -1233,6 +1253,10 @@
             document.execCommand('insertHTML', false, rich);
             saveRichHtml(editor);
             rememberRichSelection();
+            if (SP.designer && SP.designer.growTextToFit) {
+              var richEl = store.selectedElement();
+              if (richEl) SP.designer.growTextToFit(richEl.id);
+            }
             return;
           } catch (err) { /* fall back to plain text */ }
         }
@@ -1242,6 +1266,10 @@
       } catch (err) { /* ignore */ }
       saveRichHtml(editor);
       rememberRichSelection();
+      if (SP.designer && SP.designer.growTextToFit) {
+        var plainEl = store.selectedElement();
+        if (plainEl) SP.designer.growTextToFit(plainEl.id);
+      }
     });
 
     document.addEventListener('selectionchange', rememberRichSelection);

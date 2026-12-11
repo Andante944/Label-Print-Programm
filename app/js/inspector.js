@@ -1109,9 +1109,23 @@
       var editor = U.closest(event.target, '[data-rich-editor]');
       if (!editor) return;
       event.preventDefault();
-      var text = (event.clipboardData || window.clipboardData).getData('text/plain');
+      var data = event.clipboardData || window.clipboardData;
+      var plain = data.getData('text/plain');
+      var html = data.getData('text/html');
+      var plainOnly = event.shiftKey && (event.ctrlKey || event.metaKey);
+      if (!plainOnly && html) {
+        var rich = U.clipboardHtmlToRich(html);
+        if (rich && U.htmlToText(rich).trim()) {
+          try {
+            document.execCommand('insertHTML', false, rich);
+            saveRichHtml(editor);
+            rememberRichSelection();
+            return;
+          } catch (err) { /* fall back to plain text */ }
+        }
+      }
       try {
-        document.execCommand('insertText', false, text);
+        document.execCommand('insertText', false, plain);
       } catch (err) { /* ignore */ }
       saveRichHtml(editor);
       rememberRichSelection();

@@ -24,6 +24,8 @@ account or internet connection is required.
   digits under each half, a separation in the middle. The **Generate EAN-13** button creates a
   random valid number with the correct check digit.
 - **Rich text:** bold, italic, underline and colour for individual words inside one text block.
+- **Paste from Word:** bold, italic, underline, strikethrough and text/background colours are
+  kept; `Ctrl+Shift+V` pastes plain text.
 - **Data fields** with formatting: text, number, price, date. Insert `{{name}}`, `{{price}}`,
   `{{date}}`, `{{counter}}`, `{{serial}}` into text, barcodes and table cells.
 - **Excel and CSV import** with sheet selection, header row, interactive column mapping to label
@@ -56,8 +58,8 @@ account or internet connection is required.
 Download the latest installer from
 [GitHub Releases](https://github.com/Andante944/label-print-programm/releases/latest).
 
-- **`StickerPrint-Setup-0.3.1.exe`** — Windows installer.
-- **`StickerPrint-Portable-0.3.1.exe`** — portable build, no installation.
+- **`StickerPrint-Setup-0.3.2.exe`** — Windows installer.
+- **`StickerPrint-Portable-0.3.2.exe`** — portable build, no installation.
 
 The installer:
 
@@ -227,6 +229,7 @@ in Page setup.
 | `Ctrl+D` | Duplicate element |
 | `Ctrl+X` | Rotate design view 90° (print unchanged) |
 | `Ctrl+C` / `Ctrl+V` | Copy / paste element |
+| `Ctrl+Shift+V` in a text block | Paste text without Word formatting |
 | `Delete` | Delete element |
 | Arrow keys | Move 0.5 mm (`Shift` — 5 mm) |
 | `Shift` while dragging | Disable snapping |
@@ -269,8 +272,8 @@ npm run dist
 
 Output:
 
-- `dist\StickerPrint-Setup-0.3.1.exe`
-- `dist\StickerPrint-Portable-0.3.1.exe`
+- `dist\StickerPrint-Setup-0.3.2.exe`
+- `dist\StickerPrint-Portable-0.3.2.exe`
 
 Prepare an update folder:
 

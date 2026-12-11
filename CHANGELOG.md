@@ -2,6 +2,13 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.3.2 — 2026-12-09
+
+- **Paste from Word keeps formatting**: bold, italic, underline, strikethrough, text colour and
+  background colour survive paste into a text block. Paragraphs and table rows become line
+  breaks; Word font names and font sizes are ignored so the label typography stays consistent.
+- **Ctrl+Shift+V** in a text block pastes plain text without formatting.
+
 ## 0.3.1 — 2026-12-09
 
 - **Drag & drop images and PDF**: drop a JPG, PNG, WebP, GIF, BMP or SVG file onto the window

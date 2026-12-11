@@ -403,6 +403,9 @@
       var richOk = cleanHtml.indexOf('<b') >= 0 && cleanHtml.indexOf('onclick') < 0 &&
         cleanHtml.indexOf('<script') < 0 && cleanHtml.indexOf('onerror') < 0 &&
         cleanHtml.indexOf('url(') < 0 && resolvedHtml.indexOf('&lt;x&gt;') >= 0;
+      var wordRich = U.clipboardHtmlToRich('<p class=MsoNormal><b>Ж</b> обычный <span style="color:#c00000;font-size:30pt">К</span></p><p>2</p>');
+      var richPasteOk = wordRich.indexOf('<b>') >= 0 && wordRich.indexOf('color') >= 0 &&
+        wordRich.indexOf('<br>') >= 0 && wordRich.indexOf('font-size') < 0;
 
       var dropOverlayOk = false;
       try {
@@ -476,7 +479,7 @@
       t = store.active();
       var lang = languageCheck();
       return {
-        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk && selectAllOk && outsideOk && sheetRowsOk && richOk && dropOverlayOk && rotateOk && serialOk && gapOk && thermalMultiOk && lang.ok,
+        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk && selectAllOk && outsideOk && sheetRowsOk && richOk && richPasteOk && dropOverlayOk && rotateOk && serialOk && gapOk && thermalMultiOk && lang.ok,
         lang: lang,
         templates: store.templates().length,
         active: t.name,
@@ -498,6 +501,7 @@
         outsideOk: outsideOk,
         sheetRowsOk: sheetRowsOk,
         richOk: richOk,
+        richPasteOk: richPasteOk,
         dropOverlayOk: dropOverlayOk,
         rotateOk: rotateOk,
         serialOk: serialOk,

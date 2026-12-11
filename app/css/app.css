@@ -749,6 +749,37 @@ svg { display: block; }
   outline-offset: 1px;
 }
 
+.canvas-label .sp-el.is-inline-editing {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  cursor: text;
+}
+
+.canvas-label .sp-el.is-inline-editing [contenteditable="true"] {
+  cursor: text;
+  outline: none;
+  min-height: 1em;
+}
+
+.inline-edit-bar {
+  position: absolute;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 5px;
+  background: #fff;
+  border: 1px solid #d8dee8;
+  border-radius: 7px;
+  box-shadow: 0 6px 18px rgba(20, 30, 50, 0.18);
+  pointer-events: auto;
+}
+
+.inline-edit-bar .rich-btn,
+.inline-edit-bar .rich-clear { height: 26px; }
+
+.inline-edit-done { height: 26px; padding: 0 10px; font-size: 11.5px; }
+
 .sel-item {
   position: absolute;
   border: 1px dashed rgba(37, 99, 235, 0.65);

@@ -147,6 +147,7 @@
   }
 
   function render() {
+    if (inlineEdit) return;
     if (!area) return;
     var t = store.active();
     if (!t) {
@@ -606,6 +607,10 @@
 
   function onStagePointerDown(event) {
     if (event.button !== 0) return;
+    if (inlineEdit && (inlineEdit.node.contains(event.target) ||
+      (inlineEdit.bar && inlineEdit.bar.contains(event.target)))) {
+      return;
+    }
     stage.focus({ preventScroll: true });
     var t = store.active();
     if (!t) return;
@@ -654,11 +659,169 @@
     store.selectElement(null);
   }
 
+  var inlineEdit = null;
+
+  function inlineSaveRange() {
+    if (!inlineEdit) return;
+    var selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return;
+    var range = selection.getRangeAt(0);
+    if (inlineEdit.content.contains(range.commonAncestorContainer)) {
+      inlineEdit.savedRange = range.cloneRange();
+    }
+  }
+
+  function inlineRestoreRange() {
+    if (!inlineEdit || !inlineEdit.savedRange) return;
+    inlineEdit.content.focus();
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(inlineEdit.savedRange);
+  }
+
+  function finishInlineEdit(save) {
+    if (!inlineEdit) return;
+    var state = inlineEdit;
+    inlineEdit = null;
+    document.removeEventListener('pointerdown', onInlineOutside, true);
+    document.removeEventListener('selectionchange', inlineSaveRange);
+    state.content.removeAttribute('contenteditable');
+    state.node.classList.remove('is-inline-editing');
+    if (state.bar) state.bar.remove();
+
+    var html = save ? U.sanitizeRichHtml(state.content.innerHTML) : state.originalHtml;
+    var text = U.htmlToText(html);
+    var patch = { html: text.trim() ? html : '', text: text };
+    var contentHeight = state.content.scrollHeight;
+    var nodeHeight = state.node.getBoundingClientRect().height;
+    if (contentHeight > nodeHeight + 2) {
+      patch.h = U.round(Math.max(state.el.h, contentHeight / pxPerMm + 0.3), 1);
+    }
+    store.updateElement(state.el.id, patch);
+    render();
+    if (SP.inspector) SP.inspector.render();
+  }
+
+  function onInlineOutside(event) {
+    if (!inlineEdit) return;
+    if (inlineEdit.node.contains(event.target)) return;
+    if (inlineEdit.bar && inlineEdit.bar.contains(event.target)) return;
+    finishInlineEdit(true);
+  }
+
+  function onInlineKey(event) {
+    if (!inlineEdit) return;
+    if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
+      event.preventDefault();
+      event.stopPropagation();
+      finishInlineEdit(true);
+    }
+  }
+
+  function onInlinePaste(event) {
+    if (!inlineEdit) return;
+    event.preventDefault();
+    var data = event.clipboardData || window.clipboardData;
+    var plain = data.getData('text/plain').replace(/^(?:\r?\n)+/, '').replace(/(?:\r?\n)+$/, '');
+    var html = data.getData('text/html');
+    var plainOnly = event.shiftKey && (event.ctrlKey || event.metaKey);
+    if (!plainOnly && html) {
+      var rich = U.clipboardHtmlToRich(html);
+      if (rich && U.htmlToText(rich).trim()) {
+        try {
+          document.execCommand('insertHTML', false, rich);
+          inlineSaveRange();
+          return;
+        } catch (err) { /* fall back to plain text */ }
+      }
+    }
+    document.execCommand('insertText', false, plain);
+    inlineSaveRange();
+  }
+
+  function startInlineEdit(el, node) {
+    if (inlineEdit) return;
+    var content = node.tagName === 'DIV' ? node : node.querySelector('div');
+    if (!content) return;
+    inlineEdit = {
+      el: el,
+      node: node,
+      content: content,
+      originalHtml: content.innerHTML,
+      savedRange: null,
+      bar: null
+    };
+    node.classList.add('is-inline-editing');
+    content.setAttribute('contenteditable', 'true');
+    content.spellcheck = false;
+    content.focus();
+    var range = document.createRange();
+    range.selectNodeContents(content);
+    range.collapse(false);
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    var bar = document.createElement('div');
+    bar.className = 'inline-edit-bar';
+    bar.innerHTML =
+      '<button type="button" class="rich-btn" data-ie-cmd="bold" title="Жирный"><b>B</b></button>' +
+      '<button type="button" class="rich-btn" data-ie-cmd="italic" title="Курсив"><i>I</i></button>' +
+      '<button type="button" class="rich-btn" data-ie-cmd="underline" title="Подчёркнутый"><u>U</u></button>' +
+      '<label class="rich-color" title="Цвет выделенного текста"><input type="color" data-ie-color value="#c00000"><span>A</span></label>' +
+      '<button type="button" class="rich-clear" data-ie-clear="1" title="Убрать форматирование">Tx</button>' +
+      '<button type="button" class="btn btn-primary inline-edit-done" data-ie-done="1">Готово</button>';
+    var left = Math.max(4, el.x * pxPerMm);
+    var top = Math.max(4, el.y * pxPerMm - 38);
+    bar.style.left = left + 'px';
+    bar.style.top = top + 'px';
+    stage.appendChild(bar);
+    inlineEdit.bar = bar;
+
+    bar.addEventListener('mousedown', function (event) {
+      if (U.closest(event.target, '[data-ie-cmd], [data-ie-clear]')) event.preventDefault();
+    });
+    bar.addEventListener('click', function (event) {
+      var button = U.closest(event.target, '[data-ie-cmd]');
+      if (button) {
+        inlineRestoreRange();
+        document.execCommand(button.dataset.ieCmd, false, null);
+        inlineSaveRange();
+        return;
+      }
+      if (U.closest(event.target, '[data-ie-clear]')) {
+        inlineRestoreRange();
+        document.execCommand('removeFormat', false, null);
+        inlineSaveRange();
+        return;
+      }
+      if (U.closest(event.target, '[data-ie-done]')) finishInlineEdit(true);
+    });
+    var color = bar.querySelector('[data-ie-color]');
+    color.addEventListener('input', function () {
+      inlineRestoreRange();
+      document.execCommand('foreColor', false, color.value);
+      inlineSaveRange();
+    });
+
+    content.addEventListener('paste', onInlinePaste);
+    content.addEventListener('keydown', onInlineKey);
+    content.addEventListener('keyup', inlineSaveRange);
+    content.addEventListener('mouseup', inlineSaveRange);
+    document.addEventListener('selectionchange', inlineSaveRange);
+    document.addEventListener('pointerdown', onInlineOutside, true);
+  }
+
   function onStageDoubleClick(event) {
     var node = U.closest(event.target, '[data-el-id]');
     if (!node) return;
     var id = node.dataset.elId;
     store.selectElement(id);
+    var el = store.active().elements.filter(function (item) { return item.id === id; })[0];
+    if (el && el.type === 'text') {
+      startInlineEdit(el, node);
+      return;
+    }
     if (SP.inspector && SP.inspector.focusPrimary) SP.inspector.focusPrimary();
   }
 
@@ -781,6 +944,8 @@
     nudge: nudge,
     rotateView: rotateView,
     rotation: rotation,
+    startInlineEdit: startInlineEdit,
+    finishInlineEdit: finishInlineEdit,
     syncZoomSelect: syncZoomSelect,
     focusCanvas: function () {
       if (stage) stage.focus({ preventScroll: true });

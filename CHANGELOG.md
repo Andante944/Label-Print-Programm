@@ -2,6 +2,14 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.3.5 — 2026-12-09
+
+- **Edit text directly on the canvas**: double-click a text block and type in place, with a
+  floating mini toolbar (B / I / U, colour, clear formatting, Done). Word paste works there too;
+  `Esc` or `Ctrl+Enter` finishes editing.
+- The block grows in height automatically if the edited text needs more space.
+- The large "Edit text…" modal and the inline inspector editor are still available.
+
 ## 0.3.4 — 2026-12-09
 
 - **Large text editor**: the text inspector has a new **Edit text…** button that opens a big

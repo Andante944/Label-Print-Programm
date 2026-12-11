@@ -411,6 +411,22 @@
         wordEmpty.indexOf('Есть') === 0 && wordEmpty.indexOf('<br') < 0 &&
         wordSpaces === 'A<br>B';
 
+      var inlineEditOk = false;
+      try {
+        var inlineEl = store.active().elements.filter(function (e) { return e.type === 'text'; })[0];
+        if (inlineEl) {
+          store.selectElement(inlineEl.id);
+          SP.designer.render();
+          SP.designer.startInlineEdit(inlineEl, document.querySelector('.sp-el-text'));
+          inlineEditOk = !!document.querySelector('.inline-edit-bar') &&
+            !!document.querySelector('.sp-el.is-inline-editing');
+          SP.designer.finishInlineEdit(false);
+          inlineEditOk = inlineEditOk && !document.querySelector('.inline-edit-bar');
+        }
+      } catch (inlineErr) {
+        inlineEditOk = false;
+      }
+
       var dropOverlayOk = false;
       try {
         var transfer = new DataTransfer();
@@ -483,7 +499,7 @@
       t = store.active();
       var lang = languageCheck();
       return {
-        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk && selectAllOk && outsideOk && sheetRowsOk && richOk && richPasteOk && dropOverlayOk && rotateOk && serialOk && gapOk && thermalMultiOk && lang.ok,
+        ok: stateCheck(t, canvasElements, labels, elementsAtStart) && qrOk && counterOk && priceOk && interactionOk && csvOk && slugOk && counterPadOk && eanOk && shortcutsOk && selectAllOk && outsideOk && sheetRowsOk && richOk && richPasteOk && inlineEditOk && dropOverlayOk && rotateOk && serialOk && gapOk && thermalMultiOk && lang.ok,
         lang: lang,
         templates: store.templates().length,
         active: t.name,
@@ -506,6 +522,7 @@
         sheetRowsOk: sheetRowsOk,
         richOk: richOk,
         richPasteOk: richPasteOk,
+        inlineEditOk: inlineEditOk,
         dropOverlayOk: dropOverlayOk,
         rotateOk: rotateOk,
         serialOk: serialOk,

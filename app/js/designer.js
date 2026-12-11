@@ -741,7 +741,7 @@
 
   function startInlineEdit(el, node) {
     if (inlineEdit) return;
-    var content = node.tagName === 'DIV' ? node : node.querySelector('div');
+    var content = node.querySelector(':scope > div') || node.querySelector('div');
     if (!content) return;
     inlineEdit = {
       el: el,

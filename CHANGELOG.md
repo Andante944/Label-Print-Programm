@@ -2,6 +2,11 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.3.6 — 2026-12-09
+
+- Fixed the in-place editor: typing and formatting now apply to the text content itself, so
+  saving no longer nests an extra `<div>` and the mini toolbar affects the right text.
+
 ## 0.3.5 — 2026-12-09
 
 - **Edit text directly on the canvas**: double-click a text block and type in place, with a

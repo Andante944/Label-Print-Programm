@@ -404,8 +404,10 @@
         cleanHtml.indexOf('<script') < 0 && cleanHtml.indexOf('onerror') < 0 &&
         cleanHtml.indexOf('url(') < 0 && resolvedHtml.indexOf('&lt;x&gt;') >= 0;
       var wordRich = U.clipboardHtmlToRich('<p class=MsoNormal><b>Ж</b> обычный <span style="color:#c00000;font-size:30pt">К</span></p><p>2</p>');
+      var wordEmpty = U.clipboardHtmlToRich('<div><p>&nbsp;</p><p>&nbsp;</p><p>Есть</p></div>');
       var richPasteOk = wordRich.indexOf('<b>') >= 0 && wordRich.indexOf('color') >= 0 &&
-        wordRich.indexOf('<br>') >= 0 && wordRich.indexOf('font-size') < 0;
+        wordRich.indexOf('<br>') >= 0 && wordRich.indexOf('font-size') < 0 &&
+        wordEmpty.indexOf('Есть') === 0 && wordEmpty.indexOf('<br') < 0;
 
       var dropOverlayOk = false;
       try {

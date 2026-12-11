@@ -1110,7 +1110,7 @@
       if (!editor) return;
       event.preventDefault();
       var data = event.clipboardData || window.clipboardData;
-      var plain = data.getData('text/plain');
+      var plain = data.getData('text/plain').replace(/^(?:\r?\n)+/, '').replace(/(?:\r?\n)+$/, '');
       var html = data.getData('text/html');
       var plainOnly = event.shiftKey && (event.ctrlKey || event.metaKey);
       if (!plainOnly && html) {

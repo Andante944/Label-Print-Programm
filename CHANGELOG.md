@@ -2,6 +2,12 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.3.3 — 2026-12-09
+
+- Fixed the large empty space at the top after pasting from Word: empty Word paragraphs and
+  leading/trailing line breaks are removed, so the pasted text starts on the first line.
+- Plain-text paste (`Ctrl+Shift+V`) also trims leading and trailing blank lines.
+
 ## 0.3.2 — 2026-12-09
 
 - **Paste from Word keeps formatting**: bold, italic, underline, strikethrough, text colour and

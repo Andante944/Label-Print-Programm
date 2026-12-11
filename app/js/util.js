@@ -81,10 +81,16 @@
         }
 
         walk(node);
+        var plainText = String(node.textContent || '').replace(/\u00a0/g, '').trim();
+        var hasBreak = !!node.querySelector('br');
+        if (!plainText && !hasBreak) { node.remove(); return; }
         if (tag === 'LI') parent.insertBefore(document.createTextNode('• '), node);
         if (tag === 'TD' || tag === 'TH') parent.insertBefore(document.createTextNode(' '), node.nextSibling);
-        if (/^(P|DIV|H[1-6]|TR|TABLE|UL|OL|BLOCKQUOTE|SECTION|ARTICLE)$/.test(tag)) {
-          parent.insertBefore(document.createElement('br'), node.nextSibling);
+        if (/^(P|DIV|H[1-6]|TR|LI|BLOCKQUOTE|SECTION|ARTICLE)$/.test(tag)) {
+          var last = node.lastChild;
+          if (!(last && last.nodeName === 'BR')) {
+            parent.insertBefore(document.createElement('br'), node.nextSibling);
+          }
         }
         while (node.firstChild) parent.insertBefore(node.firstChild, node);
         node.remove();
@@ -92,7 +98,11 @@
     }
 
     walk(template.content);
-    var cleaned = template.innerHTML.replace(/(<br\s*\/?>\s*)+$/i, '');
+    var cleaned = template.innerHTML
+      .replace(/^(?:\s|&nbsp;|<br\s*\/?>)+/i, '')
+      .replace(/(?:\s|&nbsp;|<br\s*\/?>)+$/i, '')
+      .replace(/<br\s*\/?>\s*&nbsp;\s*<br\s*\/?>/gi, '<br>')
+      .replace(/(?:<br\s*\/?>\s*){3,}/gi, '<br><br>');
     return U.sanitizeRichHtml(cleaned);
   };
 

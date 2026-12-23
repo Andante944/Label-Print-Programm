@@ -2,6 +2,14 @@
 
 All notable changes to StickerPrint are documented here.
 
+## 0.3.8 — 2026-12-23
+
+- **Print panel: a clear copies block.** "Копий на макет" (copies of the whole layout) and, when a
+  serial barcode is on the label, "Копий на каждый номер" are edited right in the panel. A formula
+  line shows how the total is made up, for example `3 (строки) × 10 (номеров серии) × 2 (на номер) × 1 (на макет) = 60 этикеток`.
+- **Gap labels are consistent** in the print panel and the page setup dialog: "Зазор между колонками",
+  "Зазор по длине рулона", and "Между колонками / Между строками" for sheets.
+
 ## 0.3.7 — 2026-12-09
 
 - **In-place text toolbar now has font family and font size**, next to B / I / U and colour.

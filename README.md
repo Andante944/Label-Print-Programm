@@ -62,8 +62,8 @@ account or internet connection is required.
 Download the latest installer from
 [GitHub Releases](https://github.com/Andante944/label-print-programm/releases/latest).
 
-- **`StickerPrint-Setup-0.3.7.exe`** — Windows installer.
-- **`StickerPrint-Portable-0.3.7.exe`** — portable build, no installation.
+- **`StickerPrint-Setup-0.3.8.exe`** — Windows installer.
+- **`StickerPrint-Portable-0.3.8.exe`** — portable build, no installation.
 
 The installer:
 
@@ -278,8 +278,8 @@ npm run dist
 
 Output:
 
-- `dist\StickerPrint-Setup-0.3.7.exe`
-- `dist\StickerPrint-Portable-0.3.7.exe`
+- `dist\StickerPrint-Setup-0.3.8.exe`
+- `dist\StickerPrint-Portable-0.3.8.exe`
 
 Prepare an update folder:
 

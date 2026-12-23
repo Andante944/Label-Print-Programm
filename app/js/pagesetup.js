@@ -96,8 +96,8 @@
       '<div class="insp-2col" style="margin-top:7px">' +
       field('Ширина рулона', 'rollWidthMm', 'мм', 'min="20" max="500" step="0.5"') +
       field('Колонок в ряд', 'thermalCols', '', 'min="1" max="10" step="1"') +
-      field('Зазор по ширине', 'thermalGapXMm', 'мм', 'min="0" max="20" step="0.5"') +
-      field('Зазор по длине', 'labelGapMm', 'мм', 'min="0" max="20" step="0.5"') +
+      field('Зазор между колонками', 'thermalGapXMm', 'мм', 'min="0" max="20" step="0.5"') +
+      field('Зазор по длине рулона', 'labelGapMm', 'мм', 'min="0" max="20" step="0.5"') +
       '</div>' +
       '<div class="seg-mini" style="margin-top:6px">' +
       '<button type="button" data-ps-action="thermal-cols" data-cols="1">1 в ряд</button>' +
@@ -138,8 +138,8 @@
       '<div class="insp-2col">' +
       field('Колонок', 'sheet.cols', '', 'min="0" step="1"') +
       field('Строк', 'sheet.rows', '', 'min="0" step="1"') +
-      field('Зазор X', 'sheet.gapX', 'мм', 'min="0" step="0.5"') +
-      field('Зазор Y', 'sheet.gapY', 'мм', 'min="0" step="0.5"') +
+      field('Между колонками', 'sheet.gapX', 'мм', 'min="0" step="0.5"') +
+      field('Между строками', 'sheet.gapY', 'мм', 'min="0" step="0.5"') +
       '</div>' +
       '<div class="hint" style="margin-top:4px">0 = автоматически по размеру листа.</div>' +
       '<button type="button" class="btn btn-soft" style="width:100%;margin-top:7px;height:28px" data-ps-action="auto">Авто (0 колонок / 0 строк)</button>' +

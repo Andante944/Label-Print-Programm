@@ -135,10 +135,8 @@
       '<input class="input compact" type="number" min="0" step="0.5" data-sheet-prop="marginLeft" value="' + esc(s.marginLeft) + '" title="Слева">' +
       '<input class="input compact" type="number" min="0" step="0.5" data-sheet-prop="marginRight" value="' + esc(s.marginRight) + '" title="Справа">' +
       '</div></div>' +
-      '<div><label class="mini-label">Зазор X / Y</label><div class="nudge" style="gap:3px">' +
-      '<input class="input compact" type="number" min="0" step="0.5" data-sheet-prop="gapX" value="' + esc(s.gapX) + '">' +
-      '<input class="input compact" type="number" min="0" step="0.5" data-sheet-prop="gapY" value="' + esc(s.gapY) + '">' +
-      '</div></div>' +
+      '<div><label class="mini-label">Зазор между колонками, мм</label><input class="input compact" type="number" min="0" step="0.5" data-sheet-prop="gapX" value="' + esc(s.gapX) + '"></div>' +
+      '<div><label class="mini-label">Зазор между строками, мм</label><input class="input compact" type="number" min="0" step="0.5" data-sheet-prop="gapY" value="' + esc(s.gapY) + '"></div>' +
       '<div><label class="mini-label">Бумага</label><div class="side-meta" style="padding:0"><strong>' + s.paperWidthMm + ' × ' + s.paperHeightMm + ' мм</strong></div></div>' +
       '</div>' +
       '<button type="button" class="btn btn-soft" style="width:100%;margin-top:7px;height:28px;font-size:11.5px" data-action="page-setup">Настройка страницы…</button>' +
@@ -162,6 +160,35 @@
       '</div>' +
       '<div class="hint" style="margin-top:6px">Корректировка, если принтер сдвигает этикетку. Для A4 обычно 0.</div>' +
       '</div>';
+  }
+
+  function serialElementOf(t) {
+    return (t.elements || []).filter(function (el) {
+      return el.type === 'barcode' && el.serial && el.serial.enabled;
+    })[0] || null;
+  }
+
+  function copiesFormula(t) {
+    var rows = store.getRows().filter(function (r) { return U.number(r.copies, 0) > 0; });
+    var rowCopies = rows.reduce(function (sum, r) { return sum + U.clamp(Math.round(U.number(r.copies, 0)), 0, 2000); }, 0);
+    var serialEl = serialElementOf(t);
+    var parts = [rowCopies + ' (строки)'];
+    if (serialEl) {
+      parts.push(M.serialValues(serialEl.serial).length + ' (номеров серии)');
+      parts.push(serialEl.serial.copies + ' (на номер)');
+    }
+    parts.push(store.globalCopies() + ' (на макет)');
+    return parts.join(' × ') + ' = ' + store.labelCount() + ' этикеток';
+  }
+
+  function refreshCopiesInfo() {
+    if (!sideEl) return;
+    var t = store.active();
+    if (!t) return;
+    var total = sideEl.querySelector('#print-total');
+    if (total) total.textContent = String(store.labelCount());
+    var formula = sideEl.querySelector('#print-copies-formula');
+    if (formula) formula.textContent = copiesFormula(t);
   }
 
   function renderSide() {
@@ -193,18 +220,19 @@
       '<div class="side-meta"><span>Этикетка</span><strong>' + t.widthMm + ' × ' + t.heightMm + ' мм</strong></div>' +
       '<div class="side-meta"><span>Страница</span><strong>' + pageSize + '</strong></div>' +
       '<div class="side-meta"><span>Печать</span><strong>' + (mode === 'sheet' ? 'лист A4' : 'термо, по одной') + '</strong></div>' +
-      '<div class="side-meta"><span>Копий задания</span>' +
-      '<input class="input compact" style="width:70px;height:26px;text-align:right" type="number" min="1" max="2000" step="1" data-global-copies value="' + store.globalCopies() + '">' +
-      '</div>' +
       '<div class="side-meta"><span>Всего этикеток</span><strong id="print-total">' + labels + '</strong></div>' +
       '<div class="side-meta"><span>' + esc(SP.i18n.t('print.template')) + '</span><strong data-i18n-skip>' + esc(t.name) + '</strong></div>' +
+      '</div>';
+
+    html += '<div class="side-section">' +
+      '<div class="side-title">Копии</div>' +
+      '<div class="insp-2col">' +
+      '<div><label class="mini-label">Копий на макет</label><input class="input compact" type="number" min="1" max="2000" step="1" data-global-copies value="' + store.globalCopies() + '"></div>' +
       (serialElement
-        ? '<div class="side-meta"><span>' + esc(SP.i18n.t('print.series')) + '</span><strong>' +
-          esc(SP.i18n.t('print.serialMeta', {
-            values: M.serialValues(serialElement.serial).length,
-            copies: serialElement.serial.copies
-          })) + '</strong></div>'
+        ? '<div><label class="mini-label">Копий на каждый номер</label><input class="input compact" type="number" min="1" max="999" step="1" data-serial-copies value="' + serialElement.serial.copies + '"></div>'
         : '') +
+      '</div>' +
+      '<div class="hint" style="margin-top:5px" id="print-copies-formula">' + esc(copiesFormula(t)) + '</div>' +
       '</div>';
 
     if (serialElement && String(serialElement.value || '').indexOf('{{serial}}') < 0) {
@@ -226,10 +254,11 @@
         '<div class="insp-2col" style="margin-top:7px">' +
         '<div><label class="mini-label">Ширина рулона</label><input class="input compact" type="number" min="20" max="500" step="0.5" data-thermal-roll value="' + thermalInfo.rollWidth + '"></div>' +
         '<div><label class="mini-label">Колонок в ряд</label><input class="input compact" type="number" min="1" max="10" step="1" data-thermal-cols-input value="' + thermalInfo.requestedCols + '"></div>' +
-        '<div><label class="mini-label">Зазор по ширине</label><input class="input compact" type="number" min="0" max="20" step="0.5" data-thermal-gap-x value="' + thermalInfo.gapX + '"></div>' +
-        '<div><label class="mini-label">Зазор по длине</label><input class="input compact" type="number" min="0" max="20" step="0.5" data-label-gap value="' + gap + '"></div>' +
+        '<div><label class="mini-label">Зазор между колонками, мм</label><input class="input compact" type="number" min="0" max="20" step="0.5" data-thermal-gap-x value="' + thermalInfo.gapX + '"></div>' +
+        '<div><label class="mini-label">Зазор по длине рулона, мм</label><input class="input compact" type="number" min="0" max="20" step="0.5" data-label-gap value="' + gap + '"></div>' +
         '</div>' +
-        '<div class="hint" style="margin-top:5px">' +
+        '<div class="hint" style="margin-top:5px">Зазор между колонками — пустая полоса между этикетками в ряду. Зазор по длине — пустая полоса между этикетками вдоль рулона (для отреза).</div>' +
+        '<div class="hint" style="margin-top:4px">' +
         SP.i18n.t('print.thermalFits', {
           roll: thermalInfo.rollWidth,
           cols: thermalInfo.autoCols,
@@ -514,8 +543,23 @@
 
     if ('globalCopies' in input.dataset) {
       store.setGlobalCopies(input.value);
-      var total = sideEl.querySelector('#print-total');
-      if (total) total.textContent = String(store.labelCount());
+      refreshCopiesInfo();
+      schedulePreview();
+      return;
+    }
+
+    if ('serialCopies' in input.dataset) {
+      var serialEl = serialElementOf(t);
+      if (serialEl) {
+        var perValue = U.clamp(Math.round(U.number(input.value, 1)), 1, 999);
+        sideMuted = true;
+        try {
+          store.updateElement(serialEl.id, { serial: Object.assign({}, serialEl.serial, { copies: perValue }) }, { coalesce: 'serial-copies' });
+        } finally {
+          sideMuted = false;
+        }
+      }
+      refreshCopiesInfo();
       schedulePreview();
       return;
     }
